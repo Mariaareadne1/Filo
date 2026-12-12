@@ -15,3 +15,10 @@ http://127.0.0.1:55025. The `filo.test` domain is allow-listed **locally only**.
 
 **Hosted project:** the "Magic Link" and "Confirm signup" email templates must
 contain `{{ .Token }}`, since the app signs in with a 6-digit code.
+
+**Demo data (local only):** after `stack:up`, fill the test accounts with
+friends, saves, notes, rankings and boards so the map threads and Discover
+have something to show. It is safe to re-run, and it refuses to run anywhere
+`filo.test` isn't allow-listed:
+
+    docker exec -i filo-db psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < scripts/local-stack/demo-data.sql
