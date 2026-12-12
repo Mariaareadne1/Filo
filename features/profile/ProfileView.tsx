@@ -14,6 +14,7 @@ import { toUserMessage } from '../../lib/errors';
 import type { PinRow } from '../../lib/api/pins';
 import { Button, GlassIconButton, GlassSegmented } from '../../design/controls';
 import { Icon, PressableScale, Text, haptic } from '../../design/primitives';
+import { Bead, ThreadRow } from '../../design/Thread';
 import { StatusScrim } from '../../design/StatusScrim';
 import { makeStyles, useTheme } from '../../design/theme';
 import { GUTTER, RADIUS, SPACE } from '../../design/tokens';
@@ -157,9 +158,10 @@ export function ProfileView({ userId }: { userId: string }) {
                     <Text variant="label" tone="secondary">{CATEGORY_META[r.category].short} · {r.count}</Text>
                   </View>
                   {r.top.map((name, i) => (
-                    <Text key={`${name}${i}`} variant="callout" numberOfLines={1}>
-                      <Text variant="count" tone={i === 0 ? 'thread' : 'tertiary'}>{i + 1} </Text>{name}
-                    </Text>
+                    <ThreadRow key={`${name}${i}`} knot={<Bead n={i + 1} strong={i === 0} size={20} />} railWidth={22}
+                      isFirst={i === 0} isLast={i === r.top.length - 1 && r.count <= r.top.length}>
+                      <Text variant="callout" numberOfLines={1}>{name}</Text>
+                    </ThreadRow>
                   ))}
                 </PressableScale>
               ))}
@@ -300,7 +302,7 @@ const useStyles = makeStyles((c) =>
     locked: { alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.xxxl, paddingHorizontal: SPACE.xxl },
     sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: GUTTER, marginTop: SPACE.xxl, marginBottom: SPACE.sm },
     rankRow: { paddingHorizontal: GUTTER, gap: SPACE.md },
-    rankCard: { width: 210, padding: SPACE.lg, gap: 4, borderRadius: RADIUS.lg, backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline },
+    rankCard: { width: 220, padding: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline },
     rankHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
     boardCard: { width: 150, borderRadius: RADIUS.md, overflow: 'hidden', backgroundColor: c.surface },
     boardName: { padding: SPACE.sm },

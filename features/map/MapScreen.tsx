@@ -23,6 +23,20 @@ import { PlaceSheet } from '../places/PlaceSheet';
 Mapbox.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? '');
 
 const MORNINGSIDE: [number, number] = [-73.9626, 40.8075];
+
+/**
+ * Mapbox Standard, softened: the faded theme, no shop/transit labels (Filo's
+ * own pins are the points of interest), 3D trees and buildings kept. Mapbox
+ * reads booleans here; the component's types only allow strings, so cast.
+ */
+const basemap = (lightPreset: 'day' | 'night') => ({
+  lightPreset,
+  theme: 'faded',
+  showPointOfInterestLabels: false,
+  showTransitLabels: false,
+  show3dObjects: true,
+} as unknown as Record<string, string>);
+const BASEMAP_CONFIG = { light: basemap('day'), dark: basemap('night') };
 const SCOPES: { value: MapScope; label: string }[] = [
   { value: 'all', label: 'Everyone' },
   { value: 'mine', label: 'Mine' },
@@ -130,23 +144,25 @@ export function MapScreen() {
 
   return (
     <View style={s.root}>
-      {/* Keyed by scheme: switching the base style reloads it and drops our
-          layers, so a remount avoids racing style-prop updates against it. */}
+      {/* Mapbox Standard: soft colours, 3D trees and buildings. Keyed by
+          scheme so a light/dark switch remounts instead of racing the style. */}
       <Mapbox.MapView
         key={dark ? 'map-dark' : 'map-light'}
         style={StyleSheet.absoluteFill}
-        styleURL={dark ? Mapbox.StyleURL.Dark : Mapbox.StyleURL.Light}
+        styleURL="mapbox://styles/mapbox/standard"
         logoEnabled
         logoPosition={{ bottom: dockClearance - 4, left: 18 }}
         attributionEnabled
         attributionPosition={{ bottom: dockClearance - 4, right: 18 }}
         scaleBarEnabled={false}
         compassEnabled
+        compassFadeWhenNorth
         compassPosition={{ top: insets.top + 148, right: 18 }}
         onPress={() => selected && setSelected(null)}
         accessibilityLabel={`Map with ${visible.length} places`}
       >
-        <Mapbox.Camera ref={camera} defaultSettings={{ centerCoordinate: MORNINGSIDE, zoomLevel: 13.6 }} />
+        <Mapbox.StyleImport id="basemap" existing config={BASEMAP_CONFIG[dark ? 'dark' : 'light']} />
+        <Mapbox.Camera ref={camera} defaultSettings={{ centerCoordinate: MORNINGSIDE, zoomLevel: 14.2, pitch: 40 }} />
         {location.access === 'granted' ? <Mapbox.LocationPuck puckBearingEnabled={false} pulsing={{ isEnabled: true, color: colors.thread }} /> : null}
         <MarkerLayers ref={source} shape={shape} selectedPlaceId={selected} onPress={onPress} />
         <SelectedMarker shape={shape} selectedPlaceId={selected} />

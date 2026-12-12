@@ -8,7 +8,7 @@ import type { BoardVisibility } from '../../lib/api/boards';
 import { Button } from '../../design/controls';
 import { Icon, PressableScale, Text, haptic } from '../../design/primitives';
 import { makeStyles, useTheme } from '../../design/theme';
-import { GUTTER, RADIUS, SPACE } from '../../design/tokens';
+import { FONT, GUTTER, RADIUS, SPACE } from '../../design/tokens';
 
 const MAX_NAME = 60;
 const VIS: { value: BoardVisibility; label: string; hint: string; symbol: string }[] = [
@@ -118,7 +118,7 @@ const useStyles = makeStyles((c) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: c.bg },
     content: { padding: GUTTER, paddingTop: SPACE.xl, gap: SPACE.md },
-    name: { fontFamily: 'Fraunces-SemiBold', fontSize: 26, color: c.ink, paddingVertical: SPACE.sm, borderBottomWidth: 1, borderBottomColor: c.hairline },
+    name: { fontFamily: FONT.displaySemi, fontWeight: '600', fontSize: 26, color: c.ink, paddingVertical: SPACE.sm, borderBottomWidth: 1, borderBottomColor: c.hairline },
     note: { fontSize: 16, color: c.ink, minHeight: 48 },
     label: { marginTop: SPACE.md },
     options: { gap: SPACE.sm },

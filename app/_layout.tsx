@@ -131,15 +131,10 @@ export default function RootLayout() {
   const [loading, setLoading] = useState(true);
 
   const [fontsLoaded, fontError] = useFonts({
-    'Fraunces':          require('../assets/fonts/Fraunces-Regular.ttf'),
-    'Fraunces-Italic':   require('../assets/fonts/Fraunces-Italic.ttf'),
-    'Fraunces-SemiBold': require('../assets/fonts/Fraunces-SemiBold.ttf'),
     'Inter':             require('../assets/fonts/Inter-Regular.ttf'),
     'Inter-Medium':      require('../assets/fonts/Inter-Medium.ttf'),
     'Inter-SemiBold':    require('../assets/fonts/Inter-SemiBold.ttf'),
     'Inter-Bold':        require('../assets/fonts/Inter-Bold.ttf'),
-    'DMMono':            require('../assets/fonts/DMMono-Regular.ttf'),
-    'DMMono-Medium':     require('../assets/fonts/DMMono-Medium.ttf'),
   });
 
   useEffect(() => {

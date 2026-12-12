@@ -12,7 +12,7 @@ import { toUserMessage } from '../../lib/errors';
 import { Button, GlassIconButton } from '../../design/controls';
 import { Icon, PressableScale, Text, haptic } from '../../design/primitives';
 import { makeStyles, useTheme } from '../../design/theme';
-import { GUTTER, RADIUS, SHADOW, SPACE } from '../../design/tokens';
+import { FONT, GUTTER, RADIUS, SHADOW, SPACE } from '../../design/tokens';
 import { useDockClearance } from '../../design/Dock';
 import { BoardCover } from './BoardCover';
 
@@ -190,7 +190,7 @@ const useStyles = makeStyles((c) =>
     },
     itemActive: { ...SHADOW.float, backgroundColor: c.surface, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md },
     num: { width: 24, marginTop: 4 },
-    itemName: { fontFamily: 'Fraunces-SemiBold', fontSize: 20, lineHeight: 24 },
+    itemName: { fontFamily: FONT.displaySemi, fontWeight: '600', fontSize: 20, lineHeight: 24 },
     quote: { marginTop: SPACE.xs },
     empty: { alignItems: 'center', gap: SPACE.sm, padding: SPACE.xxl },
     delete: { marginHorizontal: GUTTER, marginTop: SPACE.xl },

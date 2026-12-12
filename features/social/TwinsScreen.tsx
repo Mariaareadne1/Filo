@@ -67,7 +67,7 @@ export function TwinsScreen() {
         <Text variant="bodyStrong">Back</Text>
       </PressableScale>
       <View style={s.head}>
-        <Text variant="title" accessibilityRole="header">Taste <Text variant="title" italic tone="thread">twins</Text></Text>
+        <Text variant="title" accessibilityRole="header">Taste twins</Text>
         <Text variant="callout" tone="secondary">
           People whose rankings line up with yours, list by list. We compare only places you've both ranked, and won't call it a match on thin evidence.
         </Text>

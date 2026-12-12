@@ -9,13 +9,14 @@ import { parseQuery } from '../../lib/discovery/parseQuery';
 import { fetchLens, fetchLikeYou, searchDiscovery, type DiscoveryResult, type LensId } from '../../lib/api/discovery';
 import { toUserMessage } from '../../lib/errors';
 import { Glass } from '../../design/Glass';
-import { GlassChip } from '../../design/controls';
+import { GlassChip, GlassIconButton } from '../../design/controls';
 import { Icon, PressableScale, Text, haptic } from '../../design/primitives';
 import { StatusScrim } from '../../design/StatusScrim';
 import { makeStyles, useTheme } from '../../design/theme';
 import { GUTTER, RADIUS, SPACE } from '../../design/tokens';
 import { useDockClearance } from '../../design/Dock';
 import { useLocationAccess } from '../map/useLocationAccess';
+import { PlaceCard, PlaceRow } from './PlaceCard';
 
 const EXAMPLES = [
   'Quiet cafes to work in the afternoon',
@@ -24,14 +25,18 @@ const EXAMPLES = [
   'Dinner near campus my friends saved',
 ];
 
-const LENSES: { id: LensId; title: string; empty: string }[] = [
-  { id: 'new_to_network', title: 'New to your network', empty: 'When friends save places you haven’t, they show up here.' },
-  { id: 'like_you', title: 'Saved by people like you', empty: '' },
-  { id: 'hidden_gems', title: 'Hidden gems', empty: 'Places friends rank highly that few people know yet.' },
-  { id: 'disagree', title: 'Friends disagree', empty: 'Shows up when two friends rank the same place very differently.' },
-  { id: 'trending', title: 'Trending near campus', empty: 'Needs at least two people pinning the same place this fortnight.' },
-  { id: 'most_pinned', title: 'Most pinned', empty: 'Shows up once two or more people pin the same place.' },
+/** Each section says in one plain line what it is. Empty sections are hidden. */
+const LENSES: { id: LensId; title: string; about: string; featured?: boolean }[] = [
+  { id: 'new_to_network', title: 'New from your friends', about: 'Saved by friends this month, not on your map yet', featured: true },
+  { id: 'like_you', title: 'From people with your taste', about: 'Favorites of people who rank places like you do' },
+  { id: 'hidden_gems', title: 'Hidden gems', about: 'Friends love them, few people know them' },
+  { id: 'disagree', title: 'Friends disagree', about: 'Your friends rank these very differently' },
+  { id: 'trending', title: 'Trending near campus', about: 'Saved by the most people nearby in the last two weeks' },
+  { id: 'most_pinned', title: 'Most saved', about: 'The places the most people have on their maps' },
 ];
+
+const CARD = { width: 220, image: 120 };
+const FEATURED = { width: 300, image: 170 };
 
 function useDebounced(value: string, ms: number) {
   const [v, setV] = useState(value);
@@ -51,6 +56,7 @@ export function DiscoverScreen() {
   const { userId } = useSession();
   const location = useLocationAccess();
   const [query, setQuery] = useState('');
+  const [focused, setFocused] = useState(false);
   const [cat, setCat] = useState<Category | null>(null);
   const q = useDebounced(query.trim(), 300);
   const parsed = useMemo(() => (q.length >= 2 ? parseQuery(q) : null), [q]);
@@ -79,18 +85,18 @@ export function DiscoverScreen() {
       keyboardDismissMode="on-drag"
     >
       <View style={s.head}>
-        <Text variant="title" accessibilityRole="header">
-          Discover <Text variant="title" italic tone="thread">through people</Text>.
-        </Text>
-        <Text variant="callout" tone="secondary">Ask in your own words. Every result says why.</Text>
+        <Text variant="hero" accessibilityRole="header">Discover</Text>
+        <GlassIconButton symbol="person.2" fallback="◎" label="Friend activity" onPress={() => router.push('/(app)/feed')} />
       </View>
 
       <Glass style={s.searchBox} radius={RADIUS.lg}>
-        <Icon name="magnifyingglass" fallback="⌕" size={18} color={colors.inkSecondary} />
+        <Icon name="magnifyingglass" fallback="⌕" size={17} color={colors.inkSecondary} />
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Describe a place"
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          placeholder="Describe a place or a vibe"
           placeholderTextColor={colors.inkTertiary}
           style={s.input}
           returnKeyType="search"
@@ -101,49 +107,20 @@ export function DiscoverScreen() {
         {search.isFetching ? <ActivityIndicator size="small" color={colors.inkSecondary} /> : null}
       </Glass>
 
-      {!parsed ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.examples}>
+      {parsed ? (
+        <SearchResults parsed={parsed} search={search} onOpen={openOnMap} />
+      ) : focused ? (
+        <View style={s.suggestions}>
+          <Text variant="label" tone="secondary">Try</Text>
           {EXAMPLES.map((e) => (
-            <PressableScale key={e} style={s.example} onPress={() => setQuery(e)} accessibilityLabel={`Try: ${e}`}>
-              <Text variant="label" tone="secondary">{e}</Text>
+            <PressableScale key={e} style={s.suggestion} onPress={() => setQuery(e)} accessibilityLabel={`Try: ${e}`}>
+              <Icon name="arrow.up.right" fallback="↗" size={13} color={colors.inkTertiary} />
+              <Text variant="body">{e}</Text>
             </PressableScale>
           ))}
-        </ScrollView>
-      ) : (
-        <View style={s.results}>
-          <FilterSummary parsed={parsed} />
-          {parsed.notes.length > 0 ? (
-            <View style={s.notes} accessible accessibilityLabel={parsed.notes.join(' ')}>
-              <Icon name="info.circle" fallback="i" size={14} color={colors.inkTertiary} />
-              <Text variant="caption" tone="secondary" style={{ flex: 1 }}>{parsed.notes.join(' ')}</Text>
-            </View>
-          ) : null}
-          {search.data?.relaxed ? (
-            <Text variant="caption" tone="secondary">No exact matches. Showing {parsed.category ? CATEGORY_META[parsed.category].plural : 'places'}{parsed.near ? ` near ${parsed.near.label}` : ''} instead.</Text>
-          ) : null}
-          {search.isError ? (
-            <Text variant="callout" tone="danger">{toUserMessage(search.error, 'Search is unavailable right now.')}</Text>
-          ) : search.isSuccess && search.data.results.length === 0 ? (
-            <Text variant="callout" tone="secondary">
-              Nothing in Filo matches that yet{parsed.friendsOnly ? ' among places your friends saved' : ''}. Try fewer words, or add a new place with +.
-            </Text>
-          ) : (
-            (search.data?.results ?? []).map((r) => <ResultRow key={r.placeId} r={r} onPress={() => openOnMap(r)} />)
-          )}
         </View>
-      )}
-
-      {!parsed ? (
+      ) : (
         <>
-          <PressableScale style={s.activity} onPress={() => router.push('/(app)/feed')} accessibilityLabel="Friend activity">
-            <Icon name="person.2.wave.2" fallback="◎" size={18} color={colors.inkSecondary} />
-            <View style={{ flex: 1 }}>
-              <Text variant="bodyStrong">Friend activity</Text>
-              <Text variant="caption" tone="secondary">What your people saved lately</Text>
-            </View>
-            <Icon name="chevron.right" fallback="›" size={14} color={colors.inkTertiary} />
-          </PressableScale>
-
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} style={{ flexGrow: 0 }}>
             <GlassChip label="All" selected={cat === null} onPress={() => setCat(null)} />
             {CATEGORIES.map((c) => (
@@ -156,39 +133,52 @@ export function DiscoverScreen() {
             <LensSection key={l.id} lens={l} category={cat} me={userId} onOpen={openOnMap} />
           ))}
         </>
-      ) : null}
+      )}
     </ScrollView>
     <StatusScrim />
     </View>
   );
 }
 
-function FilterSummary({ parsed }: { parsed: NonNullable<ReturnType<typeof parseQuery>> }) {
+function SearchResults({ parsed, search, onOpen }: {
+  parsed: NonNullable<ReturnType<typeof parseQuery>>;
+  search: { data?: { results: DiscoveryResult[]; relaxed: boolean }; isError: boolean; isSuccess: boolean; error: unknown };
+  onOpen: (r: DiscoveryResult) => void;
+}) {
   const s = useStyles();
-  const bits = [
+  const { colors } = useTheme();
+  const filters = [
     parsed.category ? CATEGORY_META[parsed.category].plural : null,
     parsed.near ? `near ${parsed.near.label}` : parsed.nearMe ? 'near you' : null,
     parsed.friendsOnly ? 'saved by friends' : null,
-    parsed.text ? `“${parsed.text}”` : null,
   ].filter(Boolean);
-  if (bits.length === 0) return null;
-  return <Text variant="caption" tone="tertiary" style={s.summary}>Searching {bits.join(' · ')}</Text>;
-}
-
-function ResultRow({ r, onPress }: { r: DiscoveryResult; onPress: () => void }) {
-  const s = useStyles();
-  const { colors } = useTheme();
-  const meta = CATEGORY_META[r.category];
+  const results = search.data?.results ?? [];
   return (
-    <PressableScale style={s.row} onPress={onPress} pressedScale={0.99}
-      accessibilityLabel={`${r.name}. ${r.reasons.join('. ')}`} accessibilityHint="Shows it on the map">
-      <View style={s.rowIcon}><Icon name={meta.symbol} fallback={meta.glyph} size={16} color={colors.ink} /></View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="bodyStrong" numberOfLines={1}>{r.name}</Text>
-        <Text variant="caption" tone="secondary" numberOfLines={1}>{[meta.short, r.neighborhood].filter(Boolean).join(' · ')}</Text>
-        {r.reasons.length > 0 ? <Text variant="caption" numberOfLines={2}>{r.reasons.join(' · ')}</Text> : null}
-      </View>
-    </PressableScale>
+    <View style={s.results}>
+      {filters.length > 0 ? (
+        <Text variant="label" tone="secondary">Showing {filters.join(', ')}</Text>
+      ) : null}
+      {search.data?.relaxed ? (
+        <Text variant="caption" tone="secondary">No exact matches, so these are the closest places.</Text>
+      ) : null}
+      {parsed.notes.length > 0 ? (
+        <View style={s.note} accessible accessibilityLabel={parsed.notes.join(' ')}>
+          <Icon name="info.circle" fallback="i" size={13} color={colors.inkTertiary} />
+          <Text variant="caption" tone="tertiary" style={{ flex: 1 }}>{parsed.notes.join(' ')}</Text>
+        </View>
+      ) : null}
+      {search.isError ? (
+        <Text variant="callout" tone="danger">{toUserMessage(search.error, 'Search is unavailable right now.')}</Text>
+      ) : search.isSuccess && results.length === 0 ? (
+        <Text variant="callout" tone="secondary">
+          Nothing matches that yet{parsed.friendsOnly ? ' among places your friends saved' : ''}. Try fewer words, or add a place with +.
+        </Text>
+      ) : (
+        <View style={s.resultList}>
+          {results.map((r) => <PlaceRow key={r.placeId} place={r} onPress={() => onOpen(r)} />)}
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -196,42 +186,37 @@ function LensSection({ lens, category, me, onOpen }: {
   lens: (typeof LENSES)[number]; category: Category | null; me: string | null; onOpen: (r: DiscoveryResult) => void;
 }) {
   const s = useStyles();
+  const size = lens.featured ? FEATURED : CARD;
   const data = useQuery({
-    queryKey: ['discover', lens.id, category ?? 'all'],
+    queryKey: ['discover-lens', lens.id, category ?? 'all'],
     enabled: !!me,
     staleTime: 60_000,
-    queryFn: async () => {
+    queryFn: async (): Promise<DiscoveryResult[]> => {
       if (lens.id === 'like_you') {
-        if (!category) return { results: [], empty: 'Pick a category to compare taste within one list.' };
-        const r = await fetchLikeYou(me!, category);
-        const empty = r.reason === 'need_rankings'
-          ? `Rank ${3 - r.myRanked} more ${CATEGORY_META[category].plural} to find people with your taste.`
-          : 'No one with overlapping rankings yet.';
-        return { results: r.results, empty };
+        // Taste is compared within one list, so this needs a category.
+        if (!category) return [];
+        return (await fetchLikeYou(me!, category)).results;
       }
-      return { results: await fetchLens(lens.id, category), empty: lens.empty };
+      return fetchLens(lens.id, category);
     },
   });
+  // A section only appears when it has something to show.
+  if (data.isSuccess && data.data.length === 0) return null;
+  if (data.isError) return null;
   return (
     <View style={s.lens}>
-      <Text variant="heading" style={s.lensTitle} accessibilityRole="header">
-        {lens.title}
-      </Text>
-      {data.isLoading ? <ActivityIndicator style={{ alignSelf: 'flex-start', marginLeft: GUTTER }} /> :
-       data.isError ? <Text variant="caption" tone="secondary" style={s.lensEmpty}>{toUserMessage(data.error)}</Text> :
-       (data.data?.results.length ?? 0) === 0 ? <Text variant="caption" tone="secondary" style={s.lensEmpty}>{data.data?.empty}</Text> : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.cards}>
-          {data.data!.results.slice(0, 8).map((r) => (
-            <PressableScale key={r.placeId} style={s.card} onPress={() => onOpen(r)} pressedScale={0.97}
-              accessibilityLabel={`${r.name}. ${r.reasons.join('. ')}`}>
-              <Text variant="caption" tone="secondary">{CATEGORY_META[r.category].short}{r.neighborhood ? ` · ${r.neighborhood}` : ''}</Text>
-              <Text variant="heading" style={s.cardName} numberOfLines={2}>{r.name}</Text>
-              <View style={s.cardGap} />
-              {r.reasons.map((x) => <Text key={x} variant="caption" numberOfLines={2}>{x}</Text>)}
-            </PressableScale>
+      <View style={s.lensHead}>
+        <Text variant="placeName" accessibilityRole="header">{lens.title}</Text>
+        <Text variant="callout" tone="secondary">{lens.about}</Text>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.cards}
+        snapToInterval={size.width + SPACE.md} decelerationRate="fast">
+        {!data.data
+          ? [0, 1].map((i) => <View key={i} style={[s.placeholder, { width: size.width, height: size.image + 72 }]} />)
+          : data.data.slice(0, 8).map((r) => (
+            <PlaceCard key={r.placeId} place={r} width={size.width} imageHeight={size.image} onPress={() => onOpen(r)} />
           ))}
-        </ScrollView>
-      )}
+      </ScrollView>
     </View>
   );
 }
@@ -239,27 +224,18 @@ function LensSection({ lens, category, me, onOpen }: {
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: c.bg },
-    head: { paddingHorizontal: GUTTER, gap: SPACE.xs },
-    searchBox: { marginHorizontal: GUTTER, marginTop: SPACE.lg, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingHorizontal: SPACE.lg },
-    input: { flex: 1, fontSize: 16, color: c.ink, minHeight: 50 },
-    examples: { paddingHorizontal: GUTTER, gap: SPACE.sm, paddingVertical: SPACE.md },
-    example: { paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: c.hairline },
-    results: { paddingHorizontal: GUTTER, paddingTop: SPACE.md, gap: SPACE.xs },
-    summary: { marginBottom: SPACE.xs },
-    notes: { flexDirection: 'row', gap: SPACE.sm, marginBottom: SPACE.sm },
-    row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.hairline },
-    rowIcon: { width: 38, height: 38, borderRadius: RADIUS.sm, backgroundColor: c.surfaceSunk, alignItems: 'center', justifyContent: 'center' },
-    activity: {
-      marginHorizontal: GUTTER, marginTop: SPACE.sm, flexDirection: 'row', alignItems: 'center', gap: SPACE.md,
-      padding: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline,
-    },
-    chips: { paddingHorizontal: GUTTER, gap: SPACE.sm, paddingVertical: SPACE.lg },
-    lens: { marginBottom: SPACE.xl, gap: SPACE.sm },
-    lensTitle: { fontFamily: 'Fraunces-SemiBold', fontSize: 21, lineHeight: 25, paddingHorizontal: GUTTER },
-    lensEmpty: { paddingHorizontal: GUTTER },
+    head: { paddingHorizontal: GUTTER, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    searchBox: { marginHorizontal: GUTTER, marginTop: SPACE.lg, minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingHorizontal: SPACE.lg },
+    input: { flex: 1, fontSize: 17, color: c.ink, minHeight: 48 },
+    suggestions: { paddingHorizontal: GUTTER, paddingTop: SPACE.xl, gap: SPACE.xs },
+    suggestion: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 44 },
+    chips: { paddingHorizontal: GUTTER, gap: SPACE.sm, paddingTop: SPACE.lg, paddingBottom: SPACE.sm },
+    results: { paddingHorizontal: GUTTER, paddingTop: SPACE.lg, gap: SPACE.sm },
+    note: { flexDirection: 'row', gap: SPACE.xs, alignItems: 'flex-start' },
+    resultList: { marginTop: SPACE.xs },
+    lens: { marginTop: SPACE.xxl, gap: SPACE.md },
+    lensHead: { paddingHorizontal: GUTTER, gap: 2 },
     cards: { paddingHorizontal: GUTTER, gap: SPACE.md },
-    card: { width: 240, padding: SPACE.lg, gap: SPACE.xs, borderRadius: RADIUS.md, backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline },
-    cardGap: { flexGrow: 1, minHeight: SPACE.md },
-    cardName: { fontFamily: 'Fraunces-SemiBold', fontSize: 19, lineHeight: 23 },
+    placeholder: { borderRadius: RADIUS.lg, backgroundColor: c.surfaceSunk },
   }),
 );

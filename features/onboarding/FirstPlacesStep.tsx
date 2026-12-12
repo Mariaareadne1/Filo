@@ -66,7 +66,7 @@ export function FirstPlacesStep() {
     <View style={[s.root, { paddingTop: insets.top + SPACE.xl }]}>
       <View style={s.head}>
         <Text variant="caption" tone="secondary" >Step 2 of 3</Text>
-        <Text variant="title" accessibilityRole="header">Start with places you <Text variant="title" italic tone="thread">know</Text>.</Text>
+        <Text variant="title" accessibilityRole="header">Start with places you know.</Text>
         <Text variant="callout" tone="secondary">Real spots near campus. Mark a few to start your map.</Text>
       </View>
 

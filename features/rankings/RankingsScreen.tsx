@@ -11,6 +11,7 @@ import { toUserMessage } from '../../lib/errors';
 import type { RankedPlace } from '../../lib/api/rankings';
 import { GlassChip } from '../../design/controls';
 import { Icon, PressableScale, Text, haptic } from '../../design/primitives';
+import { Bead, ThreadRow } from '../../design/Thread';
 import { StatusScrim } from '../../design/StatusScrim';
 import { makeStyles, useTheme } from '../../design/theme';
 import { GUTTER, RADIUS, SHADOW, SPACE } from '../../design/tokens';
@@ -73,6 +74,7 @@ export function RankingsScreen() {
     const pos = (getIndex() ?? item.position - 1) + 1;
     return (
       <ScaleDecorator activeScale={1.03}>
+        <ThreadRow knot={<Bead n={pos} strong={pos <= 3} />} isFirst={pos === 1} isLast={pos === items.length}>
         <PressableScale
           pressedScale={0.99}
           onLongPress={isOwn ? () => { haptic.tap(); drag(); } : undefined}
@@ -92,7 +94,6 @@ export function RankingsScreen() {
             if (a === 'remove') confirmRemove(item);
           }}
         >
-          <Text variant="title" tone={pos <= 3 ? 'thread' : 'tertiary'} style={s.rank}>{pos}</Text>
           <View style={s.body}>
             <Text variant="bodyStrong" numberOfLines={1}>{item.name}</Text>
             <Text variant="caption" tone="secondary" numberOfLines={1}>{item.neighborhood ?? item.address}</Text>
@@ -104,6 +105,7 @@ export function RankingsScreen() {
           ) : null}
           {isOwn ? <Icon name="line.3.horizontal" fallback="≡" size={18} color={colors.inkTertiary} /> : null}
         </PressableScale>
+        </ThreadRow>
       </ScaleDecorator>
     );
   }, [isOwn, items.length, move, confirmRemove, openMenu, router, s, colors]);
@@ -117,7 +119,7 @@ export function RankingsScreen() {
       <View style={s.head}>
         <Text variant="caption" tone="secondary" >Rankings, best first</Text>
         <Text variant="title" accessibilityRole="header">
-          {who} <Text variant="title" italic tone="thread">{meta.plural}</Text>.
+          {who} {meta.plural}.
         </Text>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} style={s.chipScroller}>
@@ -168,13 +170,12 @@ const useStyles = makeStyles((c) =>
     head: { paddingHorizontal: GUTTER, gap: 4 },
     chipScroller: { flexGrow: 0, marginTop: SPACE.md },
     chips: { paddingHorizontal: GUTTER, gap: SPACE.sm, paddingVertical: 4 },
-    list: { paddingHorizontal: GUTTER, paddingTop: SPACE.md, gap: SPACE.sm },
+    list: { paddingHorizontal: GUTTER, paddingTop: SPACE.md },
     row: {
       flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 64, paddingHorizontal: SPACE.lg,
       backgroundColor: c.surface, borderRadius: RADIUS.md, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline,
     },
     rowActive: { ...SHADOW.float, borderColor: c.thread },
-    rank: { width: 36, textAlign: 'center', fontSize: 26, lineHeight: 30 },
     body: { flex: 1, gap: 1 },
     more: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center' },
     empty: { paddingHorizontal: GUTTER, marginTop: SPACE.xl },

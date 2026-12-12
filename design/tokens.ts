@@ -81,19 +81,16 @@ export const DARK: ColorScheme = {
 };
 
 // ─── Type ──────────────────────────────────────────────────────────────
-// Fraunces carries editorial moments (place names, screen titles, boards);
-// functional UI uses the platform face so it feels native and scales with
-// Dynamic Type; DM Mono is kept for small counts/ranks only.
+// One family everywhere: the platform face (SF Pro on iOS, Inter elsewhere).
+// Hierarchy comes from size and weight: bold display sizes for titles and
+// place names, regular text for everything you read.
 
 export const FONT = {
-  display: 'Fraunces',
-  displayItalic: 'Fraunces-Italic',
-  displaySemi: 'Fraunces-SemiBold',
+  display: Platform.select({ ios: 'System', default: 'Inter-Bold' }) as string,
+  displaySemi: Platform.select({ ios: 'System', default: 'Inter-SemiBold' }) as string,
   ui: Platform.select({ ios: 'System', default: 'Inter' }) as string,
   uiMedium: Platform.select({ ios: 'System', default: 'Inter-Medium' }) as string,
   uiSemi: Platform.select({ ios: 'System', default: 'Inter-SemiBold' }) as string,
-  mono: 'DMMono',
-  monoMedium: 'DMMono-Medium',
 };
 
 type TypeRamp =
@@ -101,16 +98,16 @@ type TypeRamp =
   | 'callout' | 'label' | 'caption' | 'count';
 
 export const TYPE: Record<TypeRamp, TextStyle> = {
-  hero:       { fontFamily: FONT.display, fontSize: 40, lineHeight: 44, letterSpacing: -0.8 },
-  title:      { fontFamily: FONT.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.5 },
-  placeName:  { fontFamily: FONT.displaySemi, fontSize: 26, lineHeight: 30, letterSpacing: -0.3 },
+  hero:       { fontFamily: FONT.display, fontSize: 34, lineHeight: 40, letterSpacing: -0.8, fontWeight: '700' },
+  title:      { fontFamily: FONT.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.6, fontWeight: '700' },
+  placeName:  { fontFamily: FONT.displaySemi, fontSize: 22, lineHeight: 27, letterSpacing: -0.4, fontWeight: '600' },
   heading:    { fontFamily: FONT.uiSemi, fontSize: 17, lineHeight: 22, fontWeight: '600' },
   body:       { fontFamily: FONT.ui, fontSize: 16, lineHeight: 22 },
   bodyStrong: { fontFamily: FONT.uiSemi, fontSize: 16, lineHeight: 22, fontWeight: '600' },
   callout:    { fontFamily: FONT.ui, fontSize: 14, lineHeight: 19 },
   label:      { fontFamily: FONT.uiMedium, fontSize: 13, lineHeight: 17, fontWeight: '500' },
   caption:    { fontFamily: FONT.ui, fontSize: 12, lineHeight: 16 },
-  count:      { fontFamily: FONT.monoMedium, fontSize: 12, lineHeight: 16, letterSpacing: 0.2 },
+  count:      { fontFamily: FONT.uiMedium, fontSize: 13, lineHeight: 17, fontWeight: '600', fontVariant: ['tabular-nums'] },
 };
 
 // ─── Space, shape ─────────────────────────────────────────────────────
@@ -156,3 +153,16 @@ export const SHADOW = {
 
 /** Floating dock geometry, shared so screens can clear it. */
 export const DOCK = { height: 62, bottomGap: 10 } as const;
+
+/**
+ * One colour per category, used for map pins and the small pin on place
+ * images. Saturated enough to tell apart on the map, never used for text.
+ */
+export const CATEGORY_TINT = {
+  cafe: '#B5784A',
+  food: '#E06A3C',
+  bar: '#7A5BC7',
+  beauty: '#D85F8E',
+  experience: '#2C998C',
+  retail: '#C7922A',
+} as const;

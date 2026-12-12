@@ -42,7 +42,7 @@ export function WelcomeStep() {
     <View style={[s.root, { paddingTop: insets.top + SPACE.xxxl, paddingBottom: insets.bottom + SPACE.lg }]}>
       <Text variant="caption" tone="secondary" >Step 1 of 3</Text>
       <Text variant="hero" accessibilityRole="header">
-        The map your <Text variant="hero" italic tone="thread">friends</Text> would draw.
+        The map your friends would draw.
       </Text>
 
       <View style={s.list}>

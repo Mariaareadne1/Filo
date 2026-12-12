@@ -167,11 +167,7 @@ export function Text({ variant = 'body', tone = 'primary', italic, style, ...res
     danger: colors.danger,
   }[tone];
   const base = TYPE[variant];
-  const italicStyle: TextStyle | undefined = italic
-    ? base.fontFamily?.startsWith('Fraunces')
-      ? { fontFamily: 'Fraunces-Italic' }
-      : { fontStyle: 'italic' }
-    : undefined;
+  const italicStyle: TextStyle | undefined = italic ? { fontStyle: 'italic' } : undefined;
   return (
     <RNText
       maxFontSizeMultiplier={variant === 'hero' || variant === 'title' ? 1.3 : 1.8}

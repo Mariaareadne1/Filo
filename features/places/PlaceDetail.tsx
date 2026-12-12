@@ -14,6 +14,7 @@ import type { PlaceRank } from '../../lib/api/rankings';
 import { useUploads } from '../../contexts/UploadContext';
 import { Button } from '../../design/controls';
 import { Icon, PressableScale, Text, haptic } from '../../design/primitives';
+import { AvatarKnot, ThreadRow } from '../../design/Thread';
 import { makeStyles, useTheme } from '../../design/theme';
 import { RADIUS, SPACE } from '../../design/tokens';
 import { openDirections, sharePlace } from './placeLinks';
@@ -204,13 +205,18 @@ export function PlaceDetail({ placeId, onRemoved }: Props) {
         </Section>
       ) : null}
 
-      {/* Friends' takes — only real pins, never padded */}
+      {/* Friends' takes, tied to the place on one red thread. Only real pins, never padded. */}
       {others.length > 0 ? (
         <Section title={others.length === 1 ? 'From 1 person you follow' : `From ${others.length} people`}>
-          {others.map((p) => (
-            <FriendTake key={p.id} pin={p} rank={rankByUser.get(p.user_id) ?? null}
-              onPress={() => router.push(`/(app)/user/${p.user_id}`)} />
-          ))}
+          <View>
+            {others.map((p, i) => (
+              <ThreadRow key={p.id} knot={<AvatarKnot name={p.user.display_name || p.user.username} />} railWidth={40}
+                isFirst={i === 0} isLast={i === others.length - 1}>
+                <FriendTake pin={p} rank={rankByUser.get(p.user_id) ?? null}
+                  onPress={() => router.push(`/(app)/user/${p.user_id}`)} />
+              </ThreadRow>
+            ))}
+          </View>
         </Section>
       ) : null}
 
@@ -255,7 +261,6 @@ function FriendTake({ pin, rank, onPress }: { pin: PinRow; rank: PlaceRank | nul
   return (
     <PressableScale style={s.take} pressedScale={0.99} onPress={onPress}
       accessibilityLabel={`@${pin.user.username}, ${pin.status === 'visited' ? 'has been' : 'wants to go'}${pin.impression ? `: ${pin.impression}` : ''}`}>
-      <View style={s.avatar}><Text variant="label">{(pin.user.display_name || pin.user.username).slice(0, 1).toUpperCase()}</Text></View>
       <View style={s.flex}>
         <View style={s.takeHead}>
           <Text variant="bodyStrong">@{pin.user.username}</Text>
@@ -314,7 +319,6 @@ const useStyles = makeStyles((c) =>
     inlineActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     take: { flexDirection: 'row', gap: SPACE.md, backgroundColor: c.surface, borderRadius: RADIUS.md, padding: SPACE.md, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline },
     takeHead: { flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm },
-    avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.surfaceSunk, alignItems: 'center', justifyContent: 'center' },
     remove: { marginTop: SPACE.xl },
   }),
 );

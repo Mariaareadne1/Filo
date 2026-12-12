@@ -102,7 +102,7 @@ export function ProfileSetupStep() {
   return (
     <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={[s.content, { paddingTop: insets.top + SPACE.xxl, paddingBottom: insets.bottom + SPACE.xl }]} keyboardShouldPersistTaps="handled">
-        <Text variant="title" accessibilityRole="header">Make it <Text variant="title" italic tone="thread">yours</Text>.</Text>
+        <Text variant="title" accessibilityRole="header">Make it yours.</Text>
         <Text variant="callout" tone="secondary">This is how friends find you. Your email stays private.</Text>
 
         <PressableScale onPress={pickAvatar} style={s.avatarWrap} accessibilityLabel={avatar ? 'Change profile photo' : 'Add a profile photo (optional)'}>

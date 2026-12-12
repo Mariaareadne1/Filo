@@ -95,7 +95,7 @@ export function FindFriendsStep() {
     <View style={[s.root, { paddingTop: insets.top + SPACE.xl }]}>
       <View style={s.head}>
         <Text variant="caption" tone="secondary" >Step 3 of 3</Text>
-        <Text variant="title" accessibilityRole="header">Follow your <Text variant="title" italic tone="thread">people</Text>.</Text>
+        <Text variant="title" accessibilityRole="header">Follow your people.</Text>
         <Text variant="callout" tone="secondary">Their places show up on your map. Private accounts approve requests first.</Text>
         <TextInput value={query} onChangeText={setQuery} placeholder="Search by name or @username"
           placeholderTextColor={colors.inkTertiary} autoCapitalize="none" autoCorrect={false}

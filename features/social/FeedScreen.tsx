@@ -11,7 +11,7 @@ import { Button } from '../../design/controls';
 import { Icon, PressableScale, Text } from '../../design/primitives';
 import { StatusScrim } from '../../design/StatusScrim';
 import { makeStyles, useTheme } from '../../design/theme';
-import { GUTTER, RADIUS, SPACE } from '../../design/tokens';
+import { FONT, GUTTER, RADIUS, SPACE } from '../../design/tokens';
 import { useDockClearance } from '../../design/Dock';
 
 /** How long ago, in calm words. */
@@ -108,7 +108,7 @@ const useStyles = makeStyles((c) =>
     list: { paddingHorizontal: GUTTER },
     row: { flexDirection: 'row', gap: SPACE.md, paddingVertical: SPACE.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.hairline },
     avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.surfaceSunk, alignItems: 'center', justifyContent: 'center' },
-    place: { fontFamily: 'Fraunces-SemiBold', fontSize: 19, lineHeight: 23 },
+    place: { fontFamily: FONT.displaySemi, fontWeight: '600', fontSize: 19, lineHeight: 23 },
     meta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     quote: { marginTop: 2 },
     thumb: { width: 64, height: 64, borderRadius: RADIUS.sm },

@@ -2,6 +2,7 @@ import { forwardRef, memo } from 'react';
 import Mapbox from '@rnmapbox/maps';
 import type { OnPressEvent } from './mapTypes';
 import { useTheme } from '../../design/theme';
+import { CATEGORY_TINT } from '../../design/tokens';
 import type { MarkerCollection } from './mapModel';
 
 interface Props {
@@ -11,6 +12,27 @@ interface Props {
 }
 
 const EMPTY: MarkerCollection = { type: 'FeatureCollection', features: [] };
+
+/** Pin fill by category, as a Mapbox match expression. */
+const TINT = [
+  'match', ['get', 'category'],
+  'cafe', CATEGORY_TINT.cafe,
+  'food', CATEGORY_TINT.food,
+  'bar', CATEGORY_TINT.bar,
+  'beauty', CATEGORY_TINT.beauty,
+  'experience', CATEGORY_TINT.experience,
+  'retail', CATEGORY_TINT.retail,
+  '#8A8A8E',
+] as const;
+
+/**
+ * Pin language: colour = category. Friends' places have a white ring; your
+ * places have a red ring; places you want to go are hollow (white fill,
+ * category-coloured ring), matching the Been / Want buttons.
+ */
+const pinColor = (white: string) => ['match', ['get', 'kind'], 'mine_saved', white, TINT] as const;
+const pinStroke = (thread: string, white: string) => ['match', ['get', 'kind'], 'mine_visited', thread, 'mine_saved', TINT, white] as const;
+const PIN_STROKE_WIDTH = ['match', ['get', 'kind'], 'mine_saved', 3.5, 'mine_visited', 3, 2.5] as const;
 
 /**
  * All markers are GPU-drawn Mapbox layers over ONE clustered GeoJSON source:
@@ -38,16 +60,16 @@ export const MarkerLayers = memo(
         onPress={onPress}
         hitbox={{ width: 28, height: 28 }}
       >
-        {/* Clusters: ink discs; a thread ring when they contain your places. */}
+        {/* Clusters: soft white bubbles with a count; a red ring when they contain your places. */}
         <Mapbox.CircleLayer
           id="filo-clusters"
           filter={['has', 'point_count']}
           style={{
-            circleColor: colors.pinCluster,
-            circleOpacity: 0.92,
-            circleRadius: ['step', ['get', 'point_count'], 15, 8, 18, 25, 22],
-            circleStrokeWidth: ['case', ['>', ['get', 'mine'], 0], 2.5, 1.5],
-            circleStrokeColor: ['case', ['>', ['get', 'mine'], 0], colors.thread, ring],
+            circleColor: dark ? '#2A2B2F' : '#FFFFFF',
+            circleRadius: ['step', ['get', 'point_count'], 17, 8, 20, 25, 24],
+            circleStrokeWidth: ['case', ['>', ['get', 'mine'], 0], 3, 1],
+            circleStrokeColor: ['case', ['>', ['get', 'mine'], 0], colors.thread, dark ? 'rgba(255,255,255,0.18)' : 'rgba(23,24,26,0.12)'],
+            circlePitchAlignment: 'viewport',
           }}
         />
         <Mapbox.SymbolLayer
@@ -55,33 +77,29 @@ export const MarkerLayers = memo(
           filter={['has', 'point_count']}
           style={{
             textField: ['get', 'point_count_abbreviated'],
-            textSize: 12,
-            textColor: dark ? '#0E0F11' : '#FFFFFF',
-            textFont: ['DIN Pro Medium', 'Arial Unicode MS Regular'],
+            textSize: 13,
+            textColor: colors.ink,
+            textFont: ['DIN Pro Bold', 'Arial Unicode MS Bold'],
             textAllowOverlap: true,
+            textPitchAlignment: 'viewport',
           }}
         />
 
-        {/* Places: three kinds only (see mapModel.MarkerKind). */}
+        {/* Places: colour by category, ring by whose place it is (see pinStroke). */}
         <Mapbox.CircleLayer
           id="filo-points"
           filter={['!', ['has', 'point_count']]}
           style={{
             circleRadius: [
               'case',
-              ['==', ['get', 'placeId'], selected], 9,
-              ['==', ['get', 'kind'], 'friend'], ['step', ['get', 'friendCount'], 5.5, 2, 6.5, 4, 7.5],
-              7,
+              ['==', ['get', 'placeId'], selected], 11,
+              ['==', ['get', 'kind'], 'friend'], ['step', ['get', 'friendCount'], 8, 2, 9, 4, 10],
+              9,
             ],
-            circleColor: [
-              'match', ['get', 'kind'],
-              'mine_visited', colors.thread,
-              'mine_saved', ring,
-              colors.pinFriend,
-            ],
-            circleStrokeColor: ['match', ['get', 'kind'], 'mine_saved', colors.thread, ring],
-            circleStrokeWidth: ['match', ['get', 'kind'], 'mine_saved', 3, 'mine_visited', 2, 1.5],
-            circlePitchAlignment: 'map',
+            circleColor: pinColor(ring),
+            circleStrokeColor: pinStroke(colors.thread, ring),
+            circleStrokeWidth: PIN_STROKE_WIDTH,
+            circlePitchAlignment: 'viewport',
           }}
         />
 
@@ -92,8 +110,8 @@ export const MarkerLayers = memo(
           filter={['!', ['has', 'point_count']]}
           style={{
             textField: ['get', 'name'],
-            textSize: 11.5,
-            textOffset: [0, 1.25],
+            textSize: 12,
+            textOffset: [0, 1.35],
             textAnchor: 'top',
             textMaxWidth: 9,
             textColor: colors.ink,
@@ -101,6 +119,7 @@ export const MarkerLayers = memo(
             textHaloWidth: 1.4,
             textFont: ['DIN Pro Medium', 'Arial Unicode MS Regular'],
             textOptional: true,
+            textPitchAlignment: 'viewport',
           }}
         />
       </Mapbox.ShapeSource>
@@ -119,15 +138,16 @@ export const SelectedMarker = memo(function SelectedMarker({ shape, selectedPlac
   const ring = dark ? '#0E0F11' : '#FFFFFF';
   return (
     <Mapbox.ShapeSource id="filo-selected" shape={(feature ? { type: 'FeatureCollection', features: [feature] } : EMPTY) as GeoJSON.FeatureCollection}>
-      <Mapbox.CircleLayer id="filo-selected-halo" style={{ circleRadius: 18, circleColor: colors.threadSoft, circleStrokeWidth: 1.5, circleStrokeColor: colors.thread }} />
+      <Mapbox.CircleLayer id="filo-selected-halo" style={{ circleRadius: 22, circleColor: dark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.7)', circleStrokeWidth: 1, circleStrokeColor: dark ? 'rgba(255,255,255,0.3)' : 'rgba(23,24,26,0.12)', circlePitchAlignment: 'viewport' }} />
       <Mapbox.CircleLayer
         id="filo-selected-point"
         aboveLayerID="filo-selected-halo"
         style={{
-          circleRadius: 9,
-          circleColor: ['match', ['get', 'kind'], 'mine_visited', colors.thread, 'mine_saved', ring, colors.pinFriend],
-          circleStrokeColor: ['match', ['get', 'kind'], 'mine_saved', colors.thread, ring],
-          circleStrokeWidth: ['match', ['get', 'kind'], 'mine_saved', 3, 2],
+          circleRadius: 12,
+          circleColor: pinColor(ring),
+          circleStrokeColor: pinStroke(colors.thread, ring),
+          circleStrokeWidth: PIN_STROKE_WIDTH,
+          circlePitchAlignment: 'viewport',
         }}
       />
     </Mapbox.ShapeSource>

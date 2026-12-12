@@ -83,7 +83,7 @@ export function OtpStep() {
           <Icon name="chevron.left" fallback="‹" size={18} color={colors.ink} />
           <Text variant="bodyStrong">Email</Text>
         </PressableScale>
-        <Text variant="title" accessibilityRole="header">Check your <Text variant="title" italic tone="thread">inbox</Text>.</Text>
+        <Text variant="title" accessibilityRole="header">Check your inbox.</Text>
         <Text variant="callout" tone="secondary">We sent a 6-digit code to <Text variant="callout">{email}</Text></Text>
 
         <Pressable onPress={() => input.current?.focus()} style={s.boxes} accessibilityRole="none">
@@ -133,7 +133,7 @@ const useStyles = makeStyles((c) =>
       flex: 1, aspectRatio: 0.82, borderRadius: RADIUS.md, borderWidth: 1, borderColor: c.hairline,
       backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center',
     },
-    digit: { fontFamily: 'DMMono-Medium', fontSize: 26 },
+    digit: { fontSize: 28, fontWeight: '600', fontVariant: ['tabular-nums'] },
     hidden: { position: 'absolute', opacity: 0.011, width: 1, height: 1 },
     resend: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', marginTop: SPACE.lg },
   }),

@@ -48,7 +48,7 @@ export function YearScreen() {
       </PressableScale>
       <View style={s.head}>
         <Text variant="caption" tone="secondary" >{year} in Filo</Text>
-        <Text variant="hero" accessibilityRole="header">Your year, <Text variant="hero" italic tone="thread">mapped</Text>.</Text>
+        <Text variant="hero" accessibilityRole="header">Your year, mapped.</Text>
       </View>
       {pins.isLoading ? <ActivityIndicator style={{ marginTop: SPACE.xxl }} /> : blocks.length === 0 ? (
         <Text variant="callout" tone="secondary" style={s.pad}>Save a few places this year and your recap appears here.</Text>

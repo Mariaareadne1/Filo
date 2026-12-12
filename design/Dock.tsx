@@ -73,7 +73,7 @@ export function Dock({ state, navigation }: BottomTabBarProps) {
       <GlassGroup spacing={10} style={s.row}>
         <Glass radius={DOCK.height / 2} interactive style={s.dock}>
           <View style={s.items} onLayout={onLayout} accessibilityRole="tablist">
-            <Animated.View pointerEvents="none" style={[s.pill, { backgroundColor: colors.hairline }, pill]} />
+            <Animated.View pointerEvents="none" style={[s.pill, { backgroundColor: colors.threadSoft }, pill]} />
             {DOCK_ITEMS.map((item, i) => {
               const focused = i === activeIndex;
               const route = state.routes.find((r) => r.name === item.route);
@@ -99,9 +99,9 @@ export function Dock({ state, navigation }: BottomTabBarProps) {
                     name={focused ? item.symbolActive : item.symbol}
                     fallback={item.fallback}
                     size={21}
-                    color={focused ? colors.ink : colors.inkSecondary}
+                    color={focused ? colors.thread : colors.inkSecondary}
                   />
-                  <Text variant="caption" tone={focused ? 'primary' : 'secondary'} style={s.label} numberOfLines={1}>
+                  <Text variant="caption" tone={focused ? 'thread' : 'secondary'} style={s.label} numberOfLines={1}>
                     {item.label}
                   </Text>
                 </PressableScale>

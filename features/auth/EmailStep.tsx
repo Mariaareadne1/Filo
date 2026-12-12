@@ -60,7 +60,7 @@ export function EmailStep() {
             filo<Text variant="hero" tone="thread" style={s.wordmark}>.</Text>
           </Text>
           <Text variant="title" style={s.tagline}>
-            The map your <Text variant="title" italic tone="thread" style={s.tagline}>friends</Text> would draw.
+            The map your friends would draw.
           </Text>
         </View>
 

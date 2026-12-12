@@ -9,7 +9,7 @@ import { Button, GlassIconButton } from '../../design/controls';
 import { Icon, PressableScale, Text } from '../../design/primitives';
 import { StatusScrim } from '../../design/StatusScrim';
 import { makeStyles, useTheme } from '../../design/theme';
-import { GUTTER, RADIUS, SHADOW, SPACE } from '../../design/tokens';
+import { FONT, GUTTER, RADIUS, SHADOW, SPACE } from '../../design/tokens';
 import { useDockClearance } from '../../design/Dock';
 import { BoardCover } from './BoardCover';
 
@@ -98,7 +98,7 @@ const useStyles = makeStyles((c) =>
     header: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.md, marginBottom: SPACE.md },
     card: { flex: 1, maxWidth: '50%', borderRadius: RADIUS.lg, backgroundColor: c.surface, overflow: 'hidden', ...SHADOW.card },
     cardBody: { padding: SPACE.md, gap: 4 },
-    cardTitle: { fontFamily: 'Fraunces-SemiBold', fontSize: 17, lineHeight: 21 },
+    cardTitle: { fontFamily: FONT.displaySemi, fontWeight: '600', fontSize: 17, lineHeight: 21 },
     meta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     empty: { alignItems: 'center', gap: SPACE.md, paddingTop: SPACE.xxxl, paddingHorizontal: SPACE.xl },
   }),

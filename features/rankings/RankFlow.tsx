@@ -14,6 +14,7 @@ import { parseIdParam } from '../../lib/params';
 import { qk } from '../../lib/queryClient';
 import { Button } from '../../design/controls';
 import { PressableScale, Text, haptic } from '../../design/primitives';
+import { Bead, ThreadRow } from '../../design/Thread';
 import { makeStyles, useTheme } from '../../design/theme';
 import { FONT, GUTTER, RADIUS, SPACE } from '../../design/tokens';
 
@@ -95,7 +96,7 @@ export function RankFlow() {
           {params.fresh ? 'Saved · ' : ''}Your {meta.plural}
         </Text>
         <Text variant="title" accessibilityRole="header">
-          Where does {name} <Text variant="title" italic tone="thread">land</Text>?
+          Where does {name} land?
         </Text>
       </View>
 
@@ -161,22 +162,24 @@ function RankReveal({ rank, name, pool, singular, plural, animate }: {
         <Text variant="callout" tone="secondary">{caption}</Text>
       </Animated.View>
       <Animated.View entering={animate ? reveal(100) : undefined} style={s.ledger}>
-        {above ? <LedgerRow position={rank - 1} name={above.name} /> : null}
-        <LedgerRow position={rank} name={name} mine />
-        {below ? <LedgerRow position={rank + 1} name={below.name} /> : null}
+        {above ? <LedgerRow position={rank - 1} total={total} name={above.name} /> : null}
+        <LedgerRow position={rank} total={total} name={name} mine />
+        {below ? <LedgerRow position={rank + 1} total={total} name={below.name} /> : null}
       </Animated.View>
     </View>
   );
 }
 
-function LedgerRow({ position, name, mine }: { position: number; name: string; mine?: boolean }) {
+/** One place on your list's string. The string runs on past the rows shown unless they're the ends. */
+function LedgerRow({ position, total, name, mine }: { position: number; total: number; name: string; mine?: boolean }) {
   const s = useStyles();
   return (
-    <View style={s.ledgerRow}>
-      {mine ? <View style={s.ledgerMark} /> : null}
-      <Text variant="count" tone={mine ? 'thread' : 'tertiary'} style={s.ledgerPosition}>{position}</Text>
-      <Text variant={mine ? 'bodyStrong' : 'callout'} tone={mine ? 'primary' : 'secondary'} numberOfLines={1} style={{ flex: 1 }}>{name}</Text>
-    </View>
+    <ThreadRow knot={<Bead n={position} strong={mine} size={mine ? 32 : 26} />} railWidth={36}
+      isFirst={position === 1} isLast={position === total}>
+      <View style={s.ledgerRow}>
+        <Text variant={mine ? 'heading' : 'callout'} tone={mine ? 'primary' : 'secondary'} numberOfLines={1}>{name}</Text>
+      </View>
+    </ThreadRow>
   );
 }
 
@@ -204,11 +207,9 @@ const useStyles = makeStyles((c) =>
     },
     minor: { alignItems: 'center' },
     result: { flex: 1, justifyContent: 'center', gap: SPACE.xl },
-    numeral: { fontFamily: FONT.display, fontSize: 136, lineHeight: 144, letterSpacing: -4, fontVariant: ['tabular-nums'] },
-    ledger: { borderRadius: RADIUS.md, backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline, overflow: 'hidden' },
-    ledgerRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 52, paddingHorizontal: SPACE.lg },
-    ledgerMark: { position: 'absolute', left: 0, top: SPACE.md, bottom: SPACE.md, width: 2, backgroundColor: c.thread },
-    ledgerPosition: { width: 24, fontVariant: ['tabular-nums'] },
+    numeral: { fontFamily: FONT.display, fontWeight: '700', fontSize: 132, lineHeight: 140, letterSpacing: -5, fontVariant: ['tabular-nums'] },
+    ledger: {},
+    ledgerRow: { minHeight: 44, justifyContent: 'center' },
     footer: { gap: SPACE.xs },
   }),
 );
