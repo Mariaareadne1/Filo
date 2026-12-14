@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { Alert, KeyboardAvoidingView, LayoutChangeEvent, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +16,11 @@ import { Button, GlassChip } from '../../design/controls';
 import { Icon, PressableScale, Text, haptic } from '../../design/primitives';
 import { makeStyles, useTheme } from '../../design/theme';
 import { GUTTER, RADIUS, SPACE } from '../../design/tokens';
+import { BackButton } from '../common/BackButton';
+import { footerClearance } from '../common/layout';
+import { ThreadingBead, type ThreadingRun } from './ThreadingBead';
+
+const STATUS_LABEL: Record<PinStatus, string> = { visited: 'Been', want_to_go: 'Want to go' };
 
 const MAX_NOTE = 150;
 
@@ -58,6 +63,11 @@ export function SaveScreen() {
   const [category, setCategory] = useState<Category>(candidate?.category ?? 'experience');
   const [note, setNote] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
+  // Threading on save: where the bead leaves from and where it's threaded.
+  const [threading, setThreading] = useState<ThreadingRun | null>(null);
+  const afterThread = useRef<(() => void) | null>(null);
+  const rootBox = useRef({ width: 0, height: 0 });
+  const footerBox = useRef({ y: 0, height: 0 });
 
   if (!candidate) {
     return (
@@ -74,19 +84,24 @@ export function SaveScreen() {
     if (!res.canceled && res.assets[0]) setPhoto(res.assets[0].uri);
   };
 
+  const finishThreading = () => {
+    const next = afterThread.current;
+    afterThread.current = null;
+    next?.();
+  };
+
   const submit = () => {
-    if (!status || save.isPending) return;
+    if (!status || save.isPending || threading) return;
     save.mutate(
       { place: { ...candidate, category }, status, impression: note },
       {
         onSuccess: (r) => {
-          haptic.commit();
           if (photo && userId) startUpload(r.pinId, userId, photo);
-          if (status === 'visited') {
-            router.replace({ pathname: '/pin/rank', params: { placeId: r.placeId, category, name: candidate.name, fresh: '1' } });
-          } else {
-            router.dismissTo({ pathname: '/(app)/map', params: { place: r.placeId } });
-          }
+          // The bead is threaded first (with feel.thread), then the flow moves on.
+          afterThread.current = status === 'visited'
+            ? () => router.replace({ pathname: '/pin/rank', params: { placeId: r.placeId, category, name: candidate.name, fresh: '1' } })
+            : () => router.dismissTo({ pathname: '/(app)/map', params: { place: r.placeId } });
+          setThreading(threadingRun(rootBox.current, footerBox.current, category));
         },
         onError: (e) => Alert.alert("Couldn't save this place", toUserMessage(e)),
       },
@@ -94,13 +109,11 @@ export function SaveScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={[s.content, { paddingTop: insets.top + SPACE.md, paddingBottom: insets.bottom + 120 }]}
+    <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      onLayout={(e: LayoutChangeEvent) => { rootBox.current = e.nativeEvent.layout; }}>
+      <ScrollView contentContainerStyle={[s.content, { paddingTop: insets.top + SPACE.md, paddingBottom: footerClearance(insets.bottom) + SPACE.xl }]}
         keyboardShouldPersistTaps="handled">
-        <PressableScale onPress={() => router.back()} accessibilityLabel="Back" style={s.back} hitSlop={10}>
-          <Icon name="chevron.left" fallback="‹" size={18} color={colors.ink} />
-          <Text variant="bodyStrong">Search</Text>
-        </PressableScale>
+        <BackButton style={s.back} />
 
         <Text variant="caption" tone="secondary">
           {[CATEGORY_META[category].label, candidate.neighborhood].filter(Boolean).join(' · ')}
@@ -119,11 +132,11 @@ export function SaveScreen() {
               <PressableScale key={v} style={[s.status, on && (v === 'visited' ? { backgroundColor: colors.thread, borderColor: colors.thread } : { borderColor: colors.thread })]}
                 onPress={() => { haptic.select(); setStatus(v); }}
                 accessibilityRole="radio" accessibilityState={{ checked: on }}
-                accessibilityLabel={v === 'visited' ? "I've been" : 'I want to go'} testID={`save-${v}`}>
+                accessibilityLabel={STATUS_LABEL[v]} testID={`save-${v}`}>
                 <Icon name={v === 'visited' ? 'checkmark.circle.fill' : 'bookmark.fill'} fallback={v === 'visited' ? '✓' : '◇'}
                   size={20} color={on ? (v === 'visited' ? colors.onThread : colors.thread) : colors.ink} />
                 <Text variant="bodyStrong" style={{ color: on ? (v === 'visited' ? colors.onThread : colors.thread) : colors.ink }}>
-                  {v === 'visited' ? "I've been" : 'Want to go'}
+                  {STATUS_LABEL[v]}
                 </Text>
               </PressableScale>
             );
@@ -133,7 +146,7 @@ export function SaveScreen() {
         <Text variant="label" tone="secondary" style={s.label}>Category</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
           {CATEGORIES.map((c) => (
-            <GlassChip key={c} label={CATEGORY_META[c].short} symbol={CATEGORY_META[c].symbol} fallback={CATEGORY_META[c].glyph}
+            <GlassChip key={c} label={CATEGORY_META[c].short} mark={c}
               selected={c === category} onPress={() => setCategory(c)} />
           ))}
         </ScrollView>
@@ -163,33 +176,49 @@ export function SaveScreen() {
         )}
       </ScrollView>
 
-      <View style={[s.footer, { paddingBottom: insets.bottom + SPACE.md }]}>
+      <View style={[s.footer, { paddingBottom: insets.bottom + SPACE.md }]}
+        onLayout={(e: LayoutChangeEvent) => { footerBox.current = e.nativeEvent.layout; }}>
         <Button
           label={status === 'visited' ? 'Save & rank it' : 'Save to my map'}
           onPress={submit}
           disabled={!status}
-          busy={save.isPending}
+          busy={save.isPending || threading !== null}
           accessibilityHint={!status ? 'Choose whether you have been first' : undefined}
           testID="save-submit"
         />
       </View>
+      <ThreadingBead run={threading} onDone={finishThreading} />
     </KeyboardAvoidingView>
   );
 }
+
+/** Where the saved bead rises from (the button you pressed) and the string it's threaded onto. */
+function threadingRun(
+  root: { width: number; height: number },
+  footer: { y: number; height: number },
+  category: Category,
+): ThreadingRun {
+  const x = root.width / 2;
+  const fromY = footer.height > 0 ? footer.y + footer.height / 2 : root.height * 0.85;
+  return { from: { x, y: fromY }, to: { x, y: root.height * THREAD_AT }, category };
+}
+
+/** The string the saved bead is threaded onto sits this far down the screen. */
+const THREAD_AT = 0.4;
 
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: c.bg },
     center: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: GUTTER },
     content: { paddingHorizontal: GUTTER, gap: SPACE.xs },
-    back: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: SPACE.lg, alignSelf: 'flex-start', minHeight: 44 },
+    back: { marginBottom: SPACE.lg },
     label: { marginTop: SPACE.xl, marginBottom: SPACE.sm },
     statusRow: { flexDirection: 'row', gap: SPACE.sm },
     status: {
       flex: 1, minHeight: 64, borderRadius: RADIUS.md, borderWidth: 1, borderColor: c.hairline,
-      backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', gap: 4,
+      backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', gap: SPACE.xs,
     },
-    chips: { gap: SPACE.sm, paddingVertical: 2 },
+    chips: { gap: SPACE.sm, paddingVertical: SPACE.xxs },
     noteBox: { backgroundColor: c.surface, borderRadius: RADIUS.md, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline, padding: SPACE.md },
     note: { minHeight: 80, fontSize: 16, color: c.ink, textAlignVertical: 'top' },
     count: { alignSelf: 'flex-end' },

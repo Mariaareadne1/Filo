@@ -1,76 +1,164 @@
-import { useMemo } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRankingSummary, useUserPins } from '../../lib/hooks';
+import { useUserPins } from '../../lib/hooks';
 import { useSession } from '../../lib/session';
 import { CATEGORY_META } from '../../lib/categories';
 import { computeYearStats } from '../../lib/yearStats';
+import { Button } from '../../design/controls';
 import { Icon, PressableScale, Text } from '../../design/primitives';
+import { Bead, LooseThread, ThreadRow } from '../../design/Thread';
 import { StatusScrim } from '../../design/StatusScrim';
 import { makeStyles, useTheme } from '../../design/theme';
-import { GUTTER, RADIUS, SPACE } from '../../design/tokens';
+import { BEAD, GUTTER, RADIUS, SPACE } from '../../design/tokens';
 import { useDockClearance } from '../../design/Dock';
+import { selectTopFive } from '../share/topFive';
+import { useTopRanked } from '../share/useTopRanked';
+import { Spool, SpoolScrubber } from './Spool';
+import { MONTH_NAMES, TOP_FIVE_STOP, groupByMonth, monthAtStop } from './spoolModel';
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTH_LIST_MAX = 12;
 
-/** Your year in Filo — only from your own pins and rankings. */
+/**
+ * Spool, your year in Filo (research §3 #5): the places you saved this year
+ * wound on a spool, one wrap a month. Drag the scrubber to unwind it month
+ * by month; it ends on your top five. Only your own pins and rankings.
+ */
 export function YearScreen() {
   const s = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const clearance = useDockClearance();
+  const { width } = useWindowDimensions();
   const { userId } = useSession();
   const pins = useUserPins(userId);
-  const ranks = useRankingSummary(userId);
+  const top = useTopRanked(userId);
   const year = new Date().getFullYear();
+  const [stop, setStop] = useState(0);
+
+  const months = useMemo(() => groupByMonth(
+    (pins.data ?? []).map((p) => ({ id: p.id, name: p.place.name, category: p.place.category, created_at: p.created_at })),
+    year,
+  ), [pins.data, year]);
+  const counts = useMemo(() => months.map((m) => m.length), [months]);
   const stats = useMemo(() => computeYearStats(
     (pins.data ?? []).map((p) => ({ created_at: p.created_at, status: p.status, category: p.place.category, neighborhood: p.place.neighborhood })),
     year,
   ), [pins.data, year]);
-  const favorite = (ranks.data ?? []).sort((a, b) => b.count - a.count)[0];
+  const five = useMemo(() => selectTopFive(top.data ?? []), [top.data]);
+  const month = monthAtStop(stop);
 
-  const blocks: { kicker: string; value: string; sub?: string }[] = stats.total === 0 ? [] : [
-    { kicker: 'Places saved', value: String(stats.total), sub: `${stats.visited} been, ${stats.total - stats.visited} still on the list` },
-    ...(stats.topCategory ? [{ kicker: 'Mostly', value: CATEGORY_META[stats.topCategory].plural }] : []),
-    ...(stats.topNeighborhood ? [{ kicker: 'Your neighborhood', value: stats.topNeighborhood, sub: `${stats.distinctNeighborhoods} ${stats.distinctNeighborhoods === 1 ? 'neighborhood' : 'neighborhoods'} explored` }] : []),
-    ...(stats.topMonth !== null ? [{ kicker: 'Busiest month', value: MONTHS[stats.topMonth] }] : []),
-    ...(favorite?.top[0] ? [{ kicker: `Your #1 ${CATEGORY_META[favorite.category].singular}`, value: favorite.top[0] }] : []),
-  ];
+  const body = () => {
+    if (pins.isLoading) return <ActivityIndicator style={s.loading} color={colors.inkSecondary} />;
+    if (pins.isError) return <LooseThread kind="tangle" title="Couldn't load this." action={<Button label="Try again" onPress={() => pins.refetch()} />} />;
+    if (stats.total === 0) return <LooseThread title="Your thread's still loose." body="Save a few places this year and your spool winds itself." />;
+    return (
+      <>
+        <View style={s.spool} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Spool counts={counts} stop={stop} width={width - GUTTER * 2} />
+        </View>
+        <View style={s.pad}><SpoolScrubber stop={stop} onChange={setStop} /></View>
+        <View style={s.panel}>
+          {stop === 0 ? <Wound total={stats.total} visited={stats.visited} topCategory={stats.topCategory} /> : null}
+          {month != null ? <MonthPanel name={MONTH_NAMES[month]} places={months[month]} /> : null}
+          {stop === TOP_FIVE_STOP ? <TopFivePanel places={five} loading={top.isLoading} failed={top.isError} onRetry={() => top.refetch()} /> : null}
+        </View>
+      </>
+    );
+  };
 
   return (
-    <View style={{ flex: 1 }}>
-    <ScrollView style={s.root} contentContainerStyle={{ paddingTop: insets.top + SPACE.sm, paddingBottom: clearance + SPACE.lg }}>
-      <PressableScale onPress={() => router.back()} style={s.back} accessibilityLabel="Back">
-        <Icon name="chevron.left" fallback="‹" size={18} color={colors.ink} />
-        <Text variant="bodyStrong">You</Text>
-      </PressableScale>
-      <View style={s.head}>
-        <Text variant="caption" tone="secondary" >{year} in Filo</Text>
-        <Text variant="hero" accessibilityRole="header">Your year, mapped.</Text>
-      </View>
-      {pins.isLoading ? <ActivityIndicator style={{ marginTop: SPACE.xxl }} /> : blocks.length === 0 ? (
-        <Text variant="callout" tone="secondary" style={s.pad}>Save a few places this year and your recap appears here.</Text>
-      ) : blocks.map((b) => (
-        <View key={b.kicker} style={s.block} accessible accessibilityLabel={`${b.kicker}: ${b.value}${b.sub ? `. ${b.sub}` : ''}`}>
-          <Text variant="caption" tone="secondary">{b.kicker}</Text>
-          <Text variant="title">{b.value}</Text>
-          {b.sub ? <Text variant="callout" tone="secondary">{b.sub}</Text> : null}
+    <View style={s.fill}>
+      <ScrollView style={s.root} contentContainerStyle={{ paddingTop: insets.top + SPACE.sm, paddingBottom: clearance + SPACE.lg }}>
+        <PressableScale onPress={() => router.back()} style={s.back} accessibilityLabel="Back">
+          <Icon name="chevron.left" fallback="‹" size={18} color={colors.ink} />
+          <Text variant="bodyStrong">You</Text>
+        </PressableScale>
+        <View style={s.head}>
+          <Text variant="caption" tone="secondary">{year} in Filo</Text>
+          <Text variant="hero" accessibilityRole="header">Your year, on a spool.</Text>
         </View>
+        {body()}
+      </ScrollView>
+      <StatusScrim />
+    </View>
+  );
+}
+
+function Wound({ total, visited, topCategory }: { total: number; visited: number; topCategory: keyof typeof CATEGORY_META | null }) {
+  return (
+    <View accessible accessibilityLabel={`${total} places saved this year, ${visited} been. Drag the thread to unwind.`}>
+      <Text variant="title">{total} {total === 1 ? 'place' : 'places'}</Text>
+      <Text variant="callout" tone="secondary">
+        {visited} been{topCategory ? `, mostly ${CATEGORY_META[topCategory].plural}` : ''}. Pull the thread to unwind your year.
+      </Text>
+    </View>
+  );
+}
+
+function MonthPanel({ name, places }: { name: string; places: { id: string; name: string; category: keyof typeof CATEGORY_META }[] }) {
+  const s = useStyles();
+  const shown = places.slice(0, MONTH_LIST_MAX);
+  return (
+    <View style={s.month} accessibilityLiveRegion="polite">
+      <Text variant="title" accessibilityRole="header">{name}</Text>
+      {places.length === 0 ? (
+        <Text variant="callout" tone="secondary">A quiet month. No new places.</Text>
+      ) : (
+        <>
+          <Text variant="caption" tone="secondary">{places.length} {places.length === 1 ? 'place' : 'places'} saved</Text>
+          {shown.map((p, i) => (
+            <ThreadRow key={p.id} knot={<Bead category={p.category} size={BEAD.row} />} isFirst={i === 0} isLast={i === shown.length - 1}>
+              <Text variant="body" numberOfLines={1} accessibilityLabel={`${p.name}, ${CATEGORY_META[p.category].label}`}>{p.name}</Text>
+            </ThreadRow>
+          ))}
+          {places.length > shown.length ? <Text variant="caption" tone="tertiary">and {places.length - shown.length} more</Text> : null}
+        </>
+      )}
+    </View>
+  );
+}
+
+interface TopFivePanelProps {
+  places: ReturnType<typeof selectTopFive>;
+  loading: boolean;
+  failed: boolean;
+  onRetry: () => void;
+}
+
+function TopFivePanel({ places, loading, failed, onRetry }: TopFivePanelProps) {
+  const s = useStyles();
+  if (loading) return <ActivityIndicator />;
+  if (failed) return <LooseThread kind="tangle" title="Couldn't load this." action={<Button label="Try again" onPress={onRetry} />} />;
+  return (
+    <View style={s.month} accessibilityLiveRegion="polite">
+      <Text variant="title" accessibilityRole="header">Your top five</Text>
+      {places.length === 0 ? (
+        <Text variant="callout" tone="secondary">Rank a few places and your top five land here.</Text>
+      ) : places.map((p, i) => (
+        <ThreadRow key={p.placeId} knot={<Bead n={p.position} size={BEAD.list} />} railWidth={BEAD.hero} isFirst={i === 0} isLast={i === places.length - 1}>
+          <View accessible accessibilityLabel={`Your number ${p.position} ${CATEGORY_META[p.category].singular}: ${p.name}`}>
+            <Text variant="heading" numberOfLines={1}>{p.name}</Text>
+            <Text variant="caption" tone="secondary">{CATEGORY_META[p.category].short}</Text>
+          </View>
+        </ThreadRow>
       ))}
-    </ScrollView>
-    <StatusScrim />
     </View>
   );
 }
 
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
+    fill: { flex: 1 },
     root: { flex: 1, backgroundColor: c.bg },
-    back: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: GUTTER, minHeight: 44, alignSelf: 'flex-start' },
+    back: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, paddingHorizontal: GUTTER, minHeight: 44, alignSelf: 'flex-start' },
     head: { paddingHorizontal: GUTTER, gap: SPACE.sm, marginBottom: SPACE.xl, marginTop: SPACE.lg },
+    loading: { marginTop: SPACE.xxl },
     pad: { paddingHorizontal: GUTTER },
-    block: { marginHorizontal: GUTTER, marginBottom: SPACE.md, padding: SPACE.xl, gap: SPACE.xs, borderRadius: RADIUS.lg, backgroundColor: c.surface },
+    spool: { paddingHorizontal: GUTTER },
+    panel: { marginHorizontal: GUTTER, marginTop: SPACE.lg, padding: SPACE.xl, borderRadius: RADIUS.lg, backgroundColor: c.surface },
+    month: { gap: SPACE.xs },
   }),
 );

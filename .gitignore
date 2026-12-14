@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Figma plugin bundle with embedded screenshots (built by design/figma-scaffold/build.mjs)
+design/figma-scaffold/plugin.js

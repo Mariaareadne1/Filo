@@ -7,6 +7,8 @@ import { parseIdParam } from '../../lib/params';
 import { toUserMessage } from '../../lib/errors';
 import { Button } from '../../design/controls';
 import { Icon, PressableScale, Text, haptic } from '../../design/primitives';
+import { LooseThread } from '../../design/Thread';
+import { FOOTER_BUTTON_GAP, footerClearance } from '../common/layout';
 import { makeStyles, useTheme } from '../../design/theme';
 import { GUTTER, RADIUS, SPACE } from '../../design/tokens';
 import { BoardCover } from './BoardCover';
@@ -42,17 +44,19 @@ export function AddToBoardScreen() {
       <FlatList
         data={boards.data ?? []}
         keyExtractor={(b) => b.id}
-        contentContainerStyle={[s.list, { paddingBottom: insets.bottom + 120 }]}
-        ListEmptyComponent={boards.isLoading ? <ActivityIndicator /> : (
-          <Text variant="callout" tone="secondary">No boards yet. Create the first one below.</Text>
+        contentContainerStyle={[s.list, { paddingBottom: footerClearance(insets.bottom, 2) }]}
+        ListEmptyComponent={boards.isLoading ? <ActivityIndicator color={colors.inkSecondary} /> : boards.isError ? (
+          <LooseThread title="Couldn't load this." action={<Button label="Try again" onPress={() => boards.refetch()} />} />
+        ) : (
+          <LooseThread title="Your first board starts with this place." />
         )}
         renderItem={({ item }) => (
           <PressableScale style={s.row} onPress={() => pick(item.id, item.name)} disabled={add.isPending}
-            accessibilityLabel={`Add to ${item.name}, ${item.pinCount} places`}>
+            accessibilityLabel={`Add to ${item.name}, ${item.pinCount} ${item.pinCount === 1 ? 'place' : 'places'}`}>
             <View style={s.thumb}><BoardCover covers={item.covers} categories={item.categories} name={item.name} height={52} /></View>
-            <View style={{ flex: 1 }}>
+            <View style={s.rowBody}>
               <Text variant="bodyStrong" numberOfLines={1}>{item.name}</Text>
-              <Text variant="caption" tone="secondary">{item.pinCount} places</Text>
+              <Text variant="caption" tone="secondary">{item.pinCount} {item.pinCount === 1 ? 'place' : 'places'}</Text>
             </View>
             {add.isPending && add.variables?.boardId === item.id
               ? <ActivityIndicator color={colors.inkSecondary} />
@@ -73,10 +77,11 @@ const useStyles = makeStyles((c) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: c.bg },
     center: { alignItems: 'center', justifyContent: 'center' },
-    head: { paddingHorizontal: GUTTER, gap: 4, marginBottom: SPACE.md },
+    head: { paddingHorizontal: GUTTER, gap: SPACE.xs, marginBottom: SPACE.md },
     list: { paddingHorizontal: GUTTER, gap: SPACE.sm },
     row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 64 },
+    rowBody: { flex: 1 },
     thumb: { width: 52, height: 52, borderRadius: RADIUS.sm, overflow: 'hidden' },
-    footer: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: GUTTER, paddingTop: SPACE.md, gap: SPACE.xs, backgroundColor: c.bg },
+    footer: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: GUTTER, paddingTop: SPACE.md, gap: FOOTER_BUTTON_GAP, backgroundColor: c.bg },
   }),
 );

@@ -4,9 +4,10 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../lib/supabase';
 import { toUserMessage } from '../../lib/errors';
-import { Icon, PressableScale, Text, haptic } from '../../design/primitives';
+import { PressableScale, Text, haptic } from '../../design/primitives';
 import { makeStyles, useTheme } from '../../design/theme';
-import { GUTTER, RADIUS, SPACE } from '../../design/tokens';
+import { HIT, RADIUS, SPACE } from '../../design/tokens';
+import { BackButton } from '../common/BackButton';
 
 const LENGTH = 6;
 const RESEND_SECONDS = 60;
@@ -79,10 +80,7 @@ export function OtpStep() {
   return (
     <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[s.inner, { paddingTop: insets.top + SPACE.sm }]}>
-        <PressableScale onPress={goBack} style={s.back} accessibilityLabel="Change email">
-          <Icon name="chevron.left" fallback="‹" size={18} color={colors.ink} />
-          <Text variant="bodyStrong">Email</Text>
-        </PressableScale>
+        <BackButton onPress={goBack} accessibilityHint="Change your email" style={s.back} />
         <Text variant="title" accessibilityRole="header">Check your inbox.</Text>
         <Text variant="callout" tone="secondary">We sent a 6-digit code to <Text variant="callout">{email}</Text></Text>
 
@@ -90,7 +88,7 @@ export function OtpStep() {
           {Array.from({ length: LENGTH }).map((_, i) => {
             const active = i === code.length && !busy;
             return (
-              <View key={i} style={[s.box, active && { borderColor: colors.thread, borderWidth: 2 }, !!error && { borderColor: colors.danger }]}>
+              <View key={i} style={[s.box, active && { borderColor: colors.ink, borderWidth: 2 }, !!error && { borderColor: colors.danger }]}>
                 <Text variant="title" style={s.digit}>{code[i] ?? ''}</Text>
               </View>
             );
@@ -113,8 +111,8 @@ export function OtpStep() {
         {busy ? <ActivityIndicator color={colors.inkSecondary} /> : null}
         {error ? <Text variant="callout" tone="danger" accessibilityLiveRegion="polite">{error}</Text> : null}
 
-        <PressableScale onPress={resend} disabled={cooldown > 0} style={s.resend} accessibilityLabel={cooldown > 0 ? `Resend available in ${cooldown} seconds` : 'Resend code'}>
-          <Text variant="label" tone={cooldown > 0 ? 'tertiary' : 'thread'}>
+        <PressableScale onPress={resend} disabled={cooldown > 0} style={s.resend} hitSlop={SPACE.sm} accessibilityLabel={cooldown > 0 ? `Resend available in ${cooldown} seconds` : 'Resend code'}>
+          <Text variant="label" tone={cooldown > 0 ? 'tertiary' : 'primary'}>
             {cooldown > 0 ? `Resend in ${cooldown}s` : 'Send a new code'}
           </Text>
         </PressableScale>
@@ -126,8 +124,8 @@ export function OtpStep() {
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: c.bg },
-    inner: { flex: 1, paddingHorizontal: GUTTER + 4, gap: SPACE.md },
-    back: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, alignSelf: 'flex-start', marginBottom: SPACE.lg },
+    inner: { flex: 1, paddingHorizontal: SPACE.xl, gap: SPACE.md },
+    back: { marginBottom: SPACE.lg },
     boxes: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.xl },
     box: {
       flex: 1, aspectRatio: 0.82, borderRadius: RADIUS.md, borderWidth: 1, borderColor: c.hairline,
@@ -135,6 +133,6 @@ const useStyles = makeStyles((c) =>
     },
     digit: { fontSize: 28, fontWeight: '600', fontVariant: ['tabular-nums'] },
     hidden: { position: 'absolute', opacity: 0.011, width: 1, height: 1 },
-    resend: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', marginTop: SPACE.lg },
+    resend: { alignSelf: 'center', minHeight: HIT, justifyContent: 'center', marginTop: SPACE.lg },
   }),
 );

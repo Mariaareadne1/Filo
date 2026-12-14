@@ -16,6 +16,7 @@ import {
   FEED_PAGE, fetchFeedPage, fetchFollowList, fetchFollowState, fetchIncomingRequests, fetchProfile,
   follow, respondToRequest, searchPeople, unfollow, type FollowState,
 } from './api/social';
+import { fetchCrossedPlaceIds, fetchRankHistory, fetchThreadsCrossed } from './api/threads';
 import type { Category } from './categories';
 
 // ─── Map & places ─────────────────────────────────────────────────────
@@ -335,5 +336,36 @@ export function useSetPrivacy() {
       unwrap(await supabase.from('users').update({ is_private: isPrivate }).eq('id', userId!).select('id').single());
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.profile(userId!) }),
+  });
+}
+
+// ─── Threads: rank history, crossings ─────────────────────────────────
+
+/** Your (or a visible friend's) rank of one place over time, oldest first. */
+export function useRankHistory(userId: string | null, placeId: string | null, category: Category | null) {
+  return useQuery({
+    queryKey: qk.rankHistory(placeId ?? '', userId ?? '', category ?? ''),
+    queryFn: () => fetchRankHistory(userId!, placeId!, category!),
+    enabled: !!userId && !!placeId && !!category,
+  });
+}
+
+/** Place ids where your thread crosses a friend's (you both ranked it). */
+export function useCrossedPlaces(enabled = true) {
+  const { userId } = useSession();
+  return useQuery({
+    queryKey: qk.crossedPlaces(userId ?? 'anon'),
+    queryFn: fetchCrossedPlaceIds,
+    enabled: !!userId && enabled,
+  });
+}
+
+/** "Your threads crossed": two friends who don't follow each other share a top-3 place. */
+export function useThreadsCrossed(limit = 10) {
+  const { userId } = useSession();
+  return useQuery({
+    queryKey: [...qk.threadsCrossed(userId ?? 'anon'), limit],
+    queryFn: () => fetchThreadsCrossed(limit),
+    enabled: !!userId,
   });
 }

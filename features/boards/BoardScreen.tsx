@@ -11,8 +11,9 @@ import { CATEGORY_META } from '../../lib/categories';
 import { toUserMessage } from '../../lib/errors';
 import { Button, GlassIconButton } from '../../design/controls';
 import { Icon, PressableScale, Text, haptic } from '../../design/primitives';
+import { Bead, LooseThread } from '../../design/Thread';
 import { makeStyles, useTheme } from '../../design/theme';
-import { FONT, GUTTER, RADIUS, SHADOW, SPACE } from '../../design/tokens';
+import { BEAD, FONT, GUTTER, RADIUS, SHADOW, SPACE } from '../../design/tokens';
 import { useDockClearance } from '../../design/Dock';
 import { BoardCover } from './BoardCover';
 
@@ -70,7 +71,7 @@ export function BoardScreen() {
     const opts = ['Open on map', ...(item.photoUrl ? ['Use photo as cover'] : []), 'Remove from board', 'Cancel'];
     const run = (i: number) => {
       const label = opts[i];
-      if (label === 'Open on map') router.navigate({ pathname: '/(app)/map', params: { place: item.placeId } });
+      if (label === 'Open on map') { haptic.select(); router.navigate({ pathname: '/(app)/map', params: { place: item.placeId } }); }
       if (label === 'Use photo as cover') update.mutate({ cover_pin_id: item.pinId });
       if (label === 'Remove from board') removeItem.mutate(item.id, { onError: (e) => Alert.alert("Couldn't remove", toUserMessage(e)) });
     };
@@ -89,13 +90,18 @@ export function BoardScreen() {
         <PressableScale
           style={[s.item, isActive && s.itemActive]}
           pressedScale={0.99}
-          onPress={() => (isOwner ? itemMenu(item) : router.navigate({ pathname: '/(app)/map', params: { place: item.placeId } }))}
+          onPress={() => {
+            if (isOwner) { itemMenu(item); return; }
+            haptic.select();
+            router.navigate({ pathname: '/(app)/map', params: { place: item.placeId } });
+          }}
           onLongPress={isOwner ? () => { haptic.tap(); drag(); } : undefined}
           accessibilityLabel={`${n}. ${item.name}${item.impression ? `. ${item.impression}` : ''}`}
           accessibilityHint={isOwner ? 'Opens options. Long press and drag to reorder.' : 'Opens on the map'}
         >
-          <Text variant="count" tone="tertiary" style={s.num}>{String(n).padStart(2, '0')}</Text>
-          <View style={{ flex: 1, gap: 2 }}>
+          {/* Red bead only on your own board; someone else's order is grey. */}
+          <View style={s.num}><Bead n={n} size={BEAD.row} tone={isOwner ? 'mine' : 'friend'} /></View>
+          <View style={s.itemBody}>
             <Text variant="heading" style={s.itemName} numberOfLines={2}>{item.name}</Text>
             <Text variant="caption" tone="secondary" numberOfLines={1}>{[meta.short, item.neighborhood].filter(Boolean).join(' · ')}</Text>
             {item.impression ? <Text variant="callout" style={s.quote}>“{item.impression}”</Text> : null}
@@ -108,10 +114,17 @@ export function BoardScreen() {
 
   if (!id) return <View style={[s.root, s.center]}><Text variant="heading">Board not found.</Text></View>;
   if (detail.isLoading) return <View style={[s.root, s.center]}><ActivityIndicator color={colors.inkSecondary} /></View>;
+  if (detail.isError) {
+    return (
+      <View style={[s.root, s.center]}>
+        <LooseThread title="Couldn't load this." action={<Button label="Try again" onPress={() => detail.refetch()} />} />
+      </View>
+    );
+  }
   if (!detail.data || !board) {
     return (
       <View style={[s.root, s.center]}>
-        <Text variant="heading">{detail.isError ? toUserMessage(detail.error) : 'This board is private or was deleted.'}</Text>
+        <Text variant="heading">This board is private or was deleted.</Text>
         <Button kind="secondary" label="Back" onPress={() => router.back()} style={{ marginTop: SPACE.lg }} />
       </View>
     );
@@ -161,12 +174,10 @@ export function BoardScreen() {
         }}
         contentContainerStyle={{ paddingBottom: clearance + SPACE.lg }}
         ListEmptyComponent={
-          <View style={s.empty}>
-            <Text variant="heading">Nothing here yet</Text>
-            <Text variant="callout" tone="secondary" style={{ textAlign: 'center' }}>
-              {isOwner ? 'Open a place on the map and tap Board to add it.' : 'This board is still being drawn.'}
-            </Text>
-          </View>
+          <LooseThread
+            title={isOwner ? 'Nothing here yet.' : 'This board is still being drawn.'}
+            body={isOwner ? 'Open a place on the map and tap Board to add it.' : undefined}
+          />
         }
         ListFooterComponent={isOwner ? (
           <Button kind="danger" label="Delete board" onPress={confirmDelete} busy={del.isPending} style={s.delete} />
@@ -183,16 +194,16 @@ const useStyles = makeStyles((c) =>
     heroBar: { position: 'absolute', left: GUTTER, right: GUTTER, flexDirection: 'row', justifyContent: 'space-between' },
     heroActions: { flexDirection: 'row', gap: SPACE.sm },
     titleBlock: { paddingHorizontal: GUTTER, paddingTop: SPACE.xl, gap: SPACE.sm },
-    byline: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: SPACE.lg },
+    byline: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, marginBottom: SPACE.lg },
     item: {
       flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.md, marginHorizontal: GUTTER, paddingVertical: SPACE.lg,
       borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.hairline, backgroundColor: c.bg,
     },
     itemActive: { ...SHADOW.float, backgroundColor: c.surface, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md },
-    num: { width: 24, marginTop: 4 },
+    num: { width: BEAD.row, marginTop: SPACE.xxs },
+    itemBody: { flex: 1, gap: SPACE.xxs },
     itemName: { fontFamily: FONT.displaySemi, fontWeight: '600', fontSize: 20, lineHeight: 24 },
     quote: { marginTop: SPACE.xs },
-    empty: { alignItems: 'center', gap: SPACE.sm, padding: SPACE.xxl },
     delete: { marginHorizontal: GUTTER, marginTop: SPACE.xl },
   }),
 );

@@ -7,14 +7,17 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/session';
 import { usePeopleSearch } from '../../lib/hooks';
-import { follow, unfollow } from '../../lib/api/social';
+import { follow, unfollow, type FollowState } from '../../lib/api/social';
 import type { PersonRef } from '../../lib/api/pins';
 import { toUserMessage, unwrap } from '../../lib/errors';
 import { useOnboarding } from '../../contexts/onboarding';
 import { Button } from '../../design/controls';
-import { PressableScale, Text, haptic } from '../../design/primitives';
+import { Text } from '../../design/primitives';
+import { FollowButton } from '../social/FollowButton';
+import { Knot, LooseThread } from '../../design/Thread';
+import { footerClearance } from '../common/layout';
 import { makeStyles, useTheme } from '../../design/theme';
-import { GUTTER, RADIUS, SPACE } from '../../design/tokens';
+import { CONTROL, GUTTER, KNOT, RADIUS, SPACE } from '../../design/tokens';
 
 /** People who actually have places on Filo, most active first. Real users only. */
 async function fetchSuggestedPeople(me: string): Promise<(PersonRef & { pins: number })[]> {
@@ -52,21 +55,24 @@ export function FindFriendsStep() {
     setFollowing((m) => ({ ...Object.fromEntries(existing.data.map((f) => [f.following_id, f.status])), ...m }));
   }, [existing.data]);
   const search = usePeopleSearch(query);
-  const data: PersonRef[] = query.trim().length >= 2 ? search.data ?? [] : suggested.data ?? [];
+  const searching = query.trim().length >= 2;
+  const data: PersonRef[] = searching ? search.data ?? [] : suggested.data ?? [];
 
-  const toggle = async (p: PersonRef) => {
-    if (!userId) return;
-    haptic.select();
+  /** Follow or unfollow; the button ties or loosens the knot and rolls back on failure. */
+  const toggle = async (p: PersonRef, current: FollowState): Promise<FollowState> => {
+    if (!userId) return current;
     try {
-      if (following[p.id]) {
+      if (current !== 'none') {
         await unfollow(userId, p.id);
-        setFollowing((m) => { const n = { ...m }; delete n[p.id]; return n; });
-      } else {
-        const state = await follow(userId, p.id);
-        if (state !== 'none') setFollowing((m) => ({ ...m, [p.id]: state }));
+        setFollowing((m) => Object.fromEntries(Object.entries(m).filter(([id]) => id !== p.id)));
+        return 'none';
       }
+      const state = await follow(userId, p.id);
+      if (state !== 'none') setFollowing((m) => ({ ...m, [p.id]: state }));
+      return state;
     } catch (e) {
       Alert.alert("Couldn't update", toUserMessage(e));
+      throw e;
     }
   };
 
@@ -89,8 +95,6 @@ export function FindFriendsStep() {
     }
   };
 
-  const count = Object.keys(following).length;
-
   return (
     <View style={[s.root, { paddingTop: insets.top + SPACE.xl }]}>
       <View style={s.head}>
@@ -104,39 +108,34 @@ export function FindFriendsStep() {
       <FlatList
         data={data}
         keyExtractor={(p) => p.id}
-        contentContainerStyle={[s.list, { paddingBottom: insets.bottom + 120 }]}
+        contentContainerStyle={[s.list, { paddingBottom: footerClearance(insets.bottom) }]}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
-          suggested.isLoading || search.isFetching ? <ActivityIndicator style={{ marginTop: SPACE.xl }} /> : (
-            <Text variant="callout" tone="secondary" style={{ marginTop: SPACE.lg }}>
-              {query.trim().length >= 2
-                ? 'No one by that name yet.'
-                : "You're early. Invite a friend and their map will appear on yours."}
-            </Text>
+          suggested.isLoading || search.isFetching ? <ActivityIndicator style={s.loading} color={colors.inkSecondary} /> :
+          (searching ? search.isError : suggested.isError) ? (
+            <LooseThread kind="tangle" title="Couldn't load this."
+              action={<Button label="Try again" onPress={() => (searching ? search.refetch() : suggested.refetch())} />} />
+          ) : (
+            <LooseThread kind="unknotted" title={searching ? 'No one by that name yet.' : 'Tie your first knot.'}
+              body={searching ? undefined : "You're early. Invite a friend and their map will appear on yours."} />
           )
         }
         renderItem={({ item }) => {
           const state = following[item.id];
           return (
             <View style={s.row}>
-              <View style={s.avatar}><Text variant="label">{item.display_name.slice(0, 1).toUpperCase()}</Text></View>
-              <View style={{ flex: 1 }}>
+              <Knot name={item.display_name} size={KNOT.row} />
+              <View style={s.body}>
                 <Text variant="bodyStrong" numberOfLines={1}>{item.display_name}</Text>
                 <Text variant="caption" tone="secondary">@{item.username}</Text>
               </View>
-              <PressableScale onPress={() => toggle(item)}
-                accessibilityLabel={state ? `Unfollow @${item.username}` : `Follow @${item.username}`}
-                style={[s.follow, !state && { backgroundColor: colors.ink, borderColor: colors.ink }]}>
-                <Text variant="label" style={{ color: state ? colors.ink : colors.bg }}>
-                  {state === 'pending' ? 'Requested' : state ? 'Following' : 'Follow'}
-                </Text>
-              </PressableScale>
+              <FollowButton compact state={state ?? 'none'} username={item.username} onToggle={(cur) => toggle(item, cur)} />
             </View>
           );
         }}
       />
       <View style={[s.footer, { paddingBottom: insets.bottom + SPACE.md }]}>
-        <Button label={count > 0 ? 'Open my map' : 'Open my map'} onPress={finish} busy={finishing} testID="onboarding-finish" />
+        <Button label="Open my map" onPress={finish} busy={finishing} testID="onboarding-finish" />
       </View>
     </View>
   );
@@ -146,11 +145,11 @@ const useStyles = makeStyles((c) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: c.bg },
     head: { paddingHorizontal: GUTTER, gap: SPACE.sm },
-    input: { marginTop: SPACE.md, height: 46, borderRadius: RADIUS.md, backgroundColor: c.surfaceSunk, paddingHorizontal: SPACE.lg, fontSize: 16, color: c.ink },
+    input: { marginTop: SPACE.md, minHeight: CONTROL.md, borderRadius: RADIUS.md, backgroundColor: c.surfaceSunk, paddingHorizontal: SPACE.lg, fontSize: 16, color: c.ink },
     list: { paddingHorizontal: GUTTER, paddingTop: SPACE.md },
     row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 64 },
-    avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.surfaceSunk, alignItems: 'center', justifyContent: 'center' },
-    follow: { minHeight: 36, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: c.hairline, alignItems: 'center', justifyContent: 'center' },
+    body: { flex: 1 },
+    loading: { marginTop: SPACE.xl },
     footer: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: GUTTER, paddingTop: SPACE.md, backgroundColor: c.bg },
   }),
 );

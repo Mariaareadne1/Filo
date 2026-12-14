@@ -14,6 +14,7 @@ import { queryClient } from '../lib/queryClient';
 import { SessionContext } from '../lib/session';
 import { OnboardingContext } from '../contexts/onboarding';
 import { ThemeProvider, useTheme } from '../design/theme';
+import { useWidgetSync } from '../lib/useWidgetSync';
 
 // Simulator-only: push tokens can't be issued without APNs entitlements.
 LogBox.ignoreLogs(['push token', 'aps-environment']);
@@ -53,6 +54,7 @@ function AppCore({ session, loading }: { session: Session | null; loading: boole
   const { dark } = useTheme();
   const [profile, setProfile] = useState<ProfileState>('unknown');
   const userId = session?.user?.id ?? null;
+  useWidgetSync(); // iOS "Your thread" widget: mirrors your top ranks into the App Group
 
   useEffect(() => {
     if (!userId) {
@@ -135,6 +137,11 @@ export default function RootLayout() {
     'Inter-Medium':      require('../assets/fonts/Inter-Medium.ttf'),
     'Inter-SemiBold':    require('../assets/fonts/Inter-SemiBold.ttf'),
     'Inter-Bold':        require('../assets/fonts/Inter-Bold.ttf'),
+    // Mona Sans Wide (github/mona-sans v2.0.27, OFL; see assets/fonts/MonaSans-OFL.txt).
+    'MonaSansWide-Light':      require('../assets/fonts/MonaSansDisplayExpanded-Light.ttf'),
+    'MonaSansWide-Medium':     require('../assets/fonts/MonaSansDisplayExpanded-Medium.ttf'),
+    'MonaSansWide-SemiBold':   require('../assets/fonts/MonaSansDisplayExpanded-SemiBold.ttf'),
+    'MonaSansExpanded-Medium': require('../assets/fonts/MonaSansExpanded-Medium.ttf'),
   });
 
   useEffect(() => {

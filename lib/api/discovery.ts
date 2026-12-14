@@ -1,6 +1,6 @@
 import { supabase } from '../supabase';
 import { unwrap } from '../errors';
-import { normalizeCategory, type Category } from '../categories';
+import { normalizeCategory, rankOf, type Category } from '../categories';
 import type { ParsedQuery } from '../discovery/parseQuery';
 import { explain } from '../discovery/explain';
 import { tasteMatch } from '../tasteMatch';
@@ -82,7 +82,7 @@ interface LensRow {
   evidence: Record<string, unknown>;
 }
 
-function lensReasons(lens: LensId, e: Record<string, unknown>): string[] {
+function lensReasons(lens: LensId, e: Record<string, unknown>, category: Category): string[] {
   switch (lens) {
     case 'trending': return [`${e.recent_pinners} people pinned it in the last ${e.window_days} days`];
     case 'new_to_network': {
@@ -91,7 +91,7 @@ function lensReasons(lens: LensId, e: Record<string, unknown>): string[] {
       return [n > 1 ? `New from @${friends[0]} and ${n - 1} more` : `New from @${friends[0]}`];
     }
     case 'disagree': return [`@${e.loves} loves it · @${e.meh} doesn't`];
-    case 'hidden_gems': return [`#${e.position} of ${e.of} for @${e.ranked_by}`, `Only ${e.pinners} ${Number(e.pinners) === 1 ? 'person has' : 'people have'} pinned it`];
+    case 'hidden_gems': return [`@${e.ranked_by}'s ${rankOf(Number(e.position), Number(e.of), category)}`, `Only ${e.pinners} ${Number(e.pinners) === 1 ? 'person has' : 'people have'} pinned it`];
     case 'most_pinned': return [`${e.pinners} people pinned it · ${e.been} have been`];
     default: return [];
   }
@@ -101,16 +101,19 @@ export async function fetchLens(lens: Exclude<LensId, 'like_you'>, category: Cat
   const rows = unwrap(
     await supabase.rpc('discover_lens', { p_lens: lens, p_category: category, p_limit: limit }),
   ) as LensRow[];
-  return rows.map((r) => ({
-    placeId: r.place_id,
-    name: r.name,
-    category: normalizeCategory(r.category) ?? 'experience',
-    neighborhood: r.neighborhood,
-    lat: r.lat,
-    lng: r.lng,
-    evidence: r.evidence,
-    reasons: lensReasons(lens, r.evidence),
-  }));
+  return rows.map((r) => {
+    const category = normalizeCategory(r.category) ?? 'experience';
+    return {
+      placeId: r.place_id,
+      name: r.name,
+      category,
+      neighborhood: r.neighborhood,
+      lat: r.lat,
+      lng: r.lng,
+      evidence: r.evidence,
+      reasons: lensReasons(lens, r.evidence, category),
+    };
+  });
 }
 
 export interface LikeYouResult {

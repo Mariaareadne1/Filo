@@ -5,14 +5,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { isPlaceSearchAvailable, newSearchSession, resolvePlace, suggestPlaces, type PlaceSuggestion } from '../../lib/search';
 import { searchKnownPlaces, type PersonRef, type PlaceRow } from '../../lib/api/pins';
-import { usePeopleSearch } from '../../lib/hooks';
-import { CATEGORY_META } from '../../lib/categories';
+import { usePeopleSearch, useUserPins } from '../../lib/hooks';
+import { useSession } from '../../lib/session';
 import { toUserMessage } from '../../lib/errors';
 import { clearRecentSearches, loadRecentSearches, rememberSearch } from '../../lib/recentSearches';
 import { Glass } from '../../design/Glass';
 import { Icon, PressableScale, Text, haptic } from '../../design/primitives';
+import { CategoryMark } from '../../design/CategoryMark';
+import { Bead, Knot } from '../../design/Thread';
 import { makeStyles, useTheme } from '../../design/theme';
-import { GUTTER, RADIUS, SPACE } from '../../design/tokens';
+import { BEAD, CONTROL, GUTTER, KNOT, RADIUS, SPACE } from '../../design/tokens';
+import { placeIdsOf } from './onMyMap';
 
 type Row =
   | { kind: 'known'; place: PlaceRow }
@@ -46,6 +49,9 @@ export function SearchScreen() {
   const [resolving, setResolving] = useState<string | null>(null);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const q = useDebounced(query.trim(), 250);
+  const { userId } = useSession();
+  const myPins = useUserPins(userId);
+  const mine = useMemo(() => placeIdsOf(myPins.data), [myPins.data]);
 
   useEffect(() => { loadRecentSearches().then(setRecent); }, []);
 
@@ -144,13 +150,16 @@ export function SearchScreen() {
           <View style={s.sectionHead}>
             <Text variant="label" tone="secondary">{section.title}</Text>
             {section.key === 'recent' ? (
-              <PressableScale onPress={async () => { await clearRecentSearches(); setRecent([]); }} accessibilityLabel="Clear recent searches">
+              <PressableScale onPress={async () => { await clearRecentSearches(); setRecent([]); }} hitSlop={SPACE.md} accessibilityLabel="Clear recent searches">
                 <Text variant="caption" tone="secondary">Clear</Text>
               </PressableScale>
             ) : null}
           </View>
         )}
-        renderItem={({ item }) => <ResultRow row={item} busy={item.kind === 'new' && resolving === item.s.providerId} onPress={() => choose(item)} />}
+        renderItem={({ item }) => (
+          <ResultRow row={item} busy={item.kind === 'new' && resolving === item.s.providerId}
+            isMine={item.kind === 'known' && mine.has(item.place.id)} onPress={() => choose(item)} />
+        )}
         ListEmptyComponent={
           empty ? (
             <View style={s.empty}>
@@ -168,7 +177,15 @@ export function SearchScreen() {
   );
 }
 
-function ResultRow({ row, onPress, busy }: { row: Row; onPress: () => void; busy: boolean }) {
+interface ResultRowProps {
+  row: Row;
+  onPress: () => void;
+  busy: boolean;
+  /** A known place that's already on your map: gets your red bead. */
+  isMine?: boolean;
+}
+
+function ResultRow({ row, onPress, busy, isMine = false }: ResultRowProps) {
   const s = useStyles();
   const { colors } = useTheme();
   if (row.kind === 'recent') {
@@ -182,7 +199,7 @@ function ResultRow({ row, onPress, busy }: { row: Row; onPress: () => void; busy
   if (row.kind === 'person') {
     return (
       <PressableScale style={s.row} onPress={onPress} accessibilityLabel={`@${row.person.username}, ${row.person.display_name}`}>
-        <View style={s.badge}><Text variant="label">{row.person.display_name.slice(0, 1).toUpperCase()}</Text></View>
+        <Knot name={row.person.display_name} size={KNOT.row} />
         <View style={s.rowMain}>
           <Text variant="bodyStrong">{row.person.display_name}</Text>
           <Text variant="caption" tone="secondary">@{row.person.username}</Text>
@@ -195,17 +212,17 @@ function ResultRow({ row, onPress, busy }: { row: Row; onPress: () => void; busy
     ? [row.place.neighborhood, row.place.address].filter(Boolean).join(' · ')
     : [row.s.neighborhood, row.s.address].filter(Boolean).join(' · ');
   const cat = row.kind === 'known' ? row.place.category : row.s.category;
-  const meta = cat ? CATEGORY_META[cat] : null;
   return (
-    <PressableScale style={s.row} onPress={onPress} disabled={busy} accessibilityLabel={`${name}, ${sub}`}
+    <PressableScale style={s.row} onPress={onPress} disabled={busy} accessibilityLabel={`${name}, ${sub}${isMine ? ', on your map' : ''}`}
       accessibilityHint={row.kind === 'new' ? 'Opens a screen to save this place' : 'Shows this place on the map'}>
       <View style={s.badge}>
-        <Icon name={meta?.symbol ?? 'mappin'} fallback={meta?.glyph ?? '•'} size={15} color={colors.ink} />
+        {cat ? <CategoryMark category={cat} size={18} color={colors.ink} /> : <Icon name="mappin" fallback="•" size={15} color={colors.ink} />}
       </View>
       <View style={s.rowMain}>
         <Text variant="bodyStrong" numberOfLines={1}>{name}</Text>
         <Text variant="caption" tone="secondary" numberOfLines={1}>{sub}</Text>
       </View>
+      {isMine && cat ? <Bead category={cat} size={BEAD.row} /> : null}
       {busy ? <ActivityIndicator color={colors.inkSecondary} /> : <Icon name={row.kind === 'new' ? 'plus.circle' : 'chevron.right'} fallback="›" size={16} color={colors.inkTertiary} />}
     </PressableScale>
   );
@@ -215,14 +232,14 @@ const useStyles = makeStyles((c) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: c.bg },
     bar: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingHorizontal: GUTTER },
-    field: { flex: 1, height: 46, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingHorizontal: SPACE.lg },
-    input: { flex: 1, fontSize: 17, color: c.ink, height: '100%' },
+    field: { flex: 1, minHeight: CONTROL.md, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingHorizontal: SPACE.lg },
+    input: { flex: 1, fontSize: 17, color: c.ink, minHeight: CONTROL.md },
     error: { paddingHorizontal: GUTTER, paddingTop: SPACE.sm },
-    list: { paddingHorizontal: GUTTER, paddingBottom: 60 },
+    list: { paddingHorizontal: GUTTER, paddingBottom: SPACE.xxxl },
     sectionHead: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: SPACE.xl, paddingBottom: SPACE.sm },
     row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 56, paddingVertical: SPACE.sm },
-    rowMain: { flex: 1, gap: 1 },
-    badge: { width: 36, height: 36, borderRadius: RADIUS.sm, backgroundColor: c.surfaceSunk, alignItems: 'center', justifyContent: 'center' },
+    rowMain: { flex: 1, gap: SPACE.xxs },
+    badge: { width: KNOT.row, height: KNOT.row, borderRadius: RADIUS.sm, backgroundColor: c.surfaceSunk, alignItems: 'center', justifyContent: 'center' },
     empty: { paddingTop: SPACE.xxl, gap: SPACE.sm },
   }),
 );

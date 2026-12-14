@@ -25,14 +25,21 @@ export interface CategoryMeta {
   glyph: string;
 }
 
+// One noun per category everywhere (docs/design-language.md §3).
 export const CATEGORY_META: Record<Category, CategoryMeta> = {
-  cafe:       { singular: 'cafe', short: 'Cafes',       plural: 'cafes',       label: 'Cafe & Coffee',     symbol: 'cup.and.saucer.fill', glyph: '◒' },
-  food:       { singular: 'restaurant', short: 'Food',        plural: 'restaurants', label: 'Food & Drink',      symbol: 'fork.knife',          glyph: '◆' },
-  bar:        { singular: 'bar', short: 'Bars',        plural: 'bars',        label: 'Bars & Nightlife',  symbol: 'wineglass.fill',      glyph: '○' },
-  beauty:     { singular: 'beauty spot', short: 'Beauty',      plural: 'beauty spots', label: 'Beauty & Grooming', symbol: 'scissors',           glyph: '◇' },
-  experience: { singular: 'experience', short: 'Experiences', plural: 'experiences', label: 'Experiences',       symbol: 'ticket.fill',         glyph: '◈' },
-  retail:     { singular: 'shop', short: 'Shops',       plural: 'shops',       label: 'Taste Retail',      symbol: 'bag.fill',            glyph: '◉' },
+  cafe:       { singular: 'cafe',        short: 'Cafes',       plural: 'cafes',        label: 'Cafe',       symbol: 'cup.and.saucer.fill', glyph: '◒' },
+  food:       { singular: 'food spot',   short: 'Food',        plural: 'food spots',   label: 'Food',       symbol: 'fork.knife',          glyph: '◆' },
+  bar:        { singular: 'bar',         short: 'Bars',        plural: 'bars',         label: 'Bar',        symbol: 'wineglass.fill',      glyph: '○' },
+  beauty:     { singular: 'beauty spot', short: 'Beauty',      plural: 'beauty spots', label: 'Beauty',     symbol: 'scissors',            glyph: '◇' },
+  experience: { singular: 'experience',  short: 'Experiences', plural: 'experiences',  label: 'Experience', symbol: 'ticket.fill',         glyph: '◈' },
+  retail:     { singular: 'shop',        short: 'Shops',       plural: 'shops',        label: 'Shop',       symbol: 'bag.fill',            glyph: '◉' },
 };
+
+/** "#2 of 5 bars", singular when the list has one place ("#1 of 1 bar"). */
+export function rankOf(position: number, total: number, category: Category): string {
+  const meta = CATEGORY_META[category];
+  return `#${position} of ${total} ${total === 1 ? meta.singular : meta.plural}`;
+}
 
 export function isCategory(value: unknown): value is Category {
   return typeof value === 'string' && (CATEGORIES as readonly string[]).includes(value);

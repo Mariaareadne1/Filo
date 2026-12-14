@@ -4,12 +4,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFollowList } from '../../lib/hooks';
 import { useSession } from '../../lib/session';
 import { parseIdParam } from '../../lib/params';
-import { toUserMessage } from '../../lib/errors';
+import { Button } from '../../design/controls';
 import { Icon, PressableScale, Text } from '../../design/primitives';
+import { Knot, LooseThread } from '../../design/Thread';
 import { StatusScrim } from '../../design/StatusScrim';
 import { makeStyles, useTheme } from '../../design/theme';
-import { GUTTER, SPACE } from '../../design/tokens';
+import { GUTTER, HIT, KNOT, SPACE } from '../../design/tokens';
 import { useDockClearance } from '../../design/Dock';
+import { BackButton } from '../common/BackButton';
 
 export function FollowListScreen() {
   const s = useStyles();
@@ -25,24 +27,22 @@ export function FollowListScreen() {
 
   return (
     <View style={[s.root, { paddingTop: insets.top + SPACE.sm }]}>
-      <PressableScale onPress={() => router.back()} style={s.back} accessibilityLabel="Back">
-        <Icon name="chevron.left" fallback="‹" size={18} color={colors.ink} />
-        <Text variant="bodyStrong">Back</Text>
-      </PressableScale>
+      <BackButton fallback="/(app)/profile" style={s.back} />
       <Text variant="title" style={s.title} accessibilityRole="header">{mode === 'followers' ? 'Followers' : 'Following'}</Text>
       <FlatList
         data={list.data ?? []}
         keyExtractor={(p) => p.id}
         contentContainerStyle={[s.list, { paddingBottom: clearance }]}
-        ListEmptyComponent={list.isLoading ? <ActivityIndicator /> : (
-          <Text variant="callout" tone="secondary">
-            {list.isError ? toUserMessage(list.error) : mode === 'followers' ? 'No followers yet.' : 'Not following anyone yet.'}
-          </Text>
+        ListEmptyComponent={list.isLoading ? <ActivityIndicator color={colors.inkSecondary} /> : list.isError ? (
+          <LooseThread kind="tangle" title="Couldn't load this." action={<Button label="Try again" onPress={() => list.refetch()} />} />
+        ) : (
+          <LooseThread kind="unknotted" title={mode === 'following' && userId === me ? 'Tie your first knot.' : mode === 'followers' ? 'No followers yet.' : 'Not following anyone yet.'}
+            body={mode === 'following' && userId === me ? 'Follow a friend from their profile and their places join your map.' : undefined} />
         )}
         renderItem={({ item }) => (
           <PressableScale style={s.row} onPress={() => router.push(`/(app)/user/${item.id}`)} accessibilityLabel={`${item.display_name}, @${item.username}`}>
-            <View style={s.avatar}><Text variant="label">{item.display_name.slice(0, 1).toUpperCase()}</Text></View>
-            <View style={{ flex: 1 }}>
+            <Knot name={item.display_name} size={KNOT.row} />
+            <View style={s.body}>
               <Text variant="bodyStrong" numberOfLines={1}>{item.display_name}</Text>
               <Text variant="caption" tone="secondary">@{item.username}</Text>
             </View>
@@ -58,10 +58,10 @@ export function FollowListScreen() {
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: c.bg },
-    back: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: GUTTER, minHeight: 44, alignSelf: 'flex-start' },
+    back: { paddingHorizontal: GUTTER },
     title: { paddingHorizontal: GUTTER, marginBottom: SPACE.md },
     list: { paddingHorizontal: GUTTER },
-    row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 60 },
-    avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.surfaceSunk, alignItems: 'center', justifyContent: 'center' },
+    row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: HIT + SPACE.lg },
+    body: { flex: 1 },
   }),
 );

@@ -5,8 +5,9 @@ import { Platform, TextStyle } from 'react-native';
  *
  * The map is the canvas; chrome floats above it as glass. Surfaces are clean
  * off-white (not beige) or near-black, type is charcoal, and the red thread
- * is reserved for your own marks: your relationship to a place, your rank, and
- * the one primary action on a screen. Filters and navigation stay in ink.
+ * is reserved for your own marks: your places, your rank and your thread.
+ * Primary actions, filters and navigation are ink; friends are grey.
+ * See docs/design-language.md.
  */
 
 export const THREAD = '#D8423A';
@@ -28,6 +29,10 @@ export interface ColorScheme {
   threadSoft: string;
   /** Text/icons placed on the thread color. */
   onThread: string;
+  /** Text/icons placed on an ink fill (primary buttons, selected chips). */
+  onInk: string;
+  /** Friends' marks: their beads, knots and thread. Never red. */
+  threadFriend: string;
   /** Tint layered into blur fallback glass. */
   glassTint: string;
   /** Top-edge specular highlight on fallback glass. */
@@ -51,7 +56,9 @@ export const LIGHT: ColorScheme = {
   thread: THREAD,
   threadSoft: 'rgba(216,66,58,0.12)',
   onThread: '#FFFFFF',
-  glassTint: 'rgba(255,255,255,0.55)',
+  onInk: '#FFFFFF',
+  threadFriend: '#9A9B9F',
+  glassTint: 'rgba(255,255,255,0.72)',
   glassEdge: 'rgba(255,255,255,0.85)',
   pinFriend: '#2B2D31',
   pinCluster: '#17181A',
@@ -71,7 +78,9 @@ export const DARK: ColorScheme = {
   thread: '#E5554C',
   threadSoft: 'rgba(229,85,76,0.20)',
   onThread: '#FFFFFF',
-  glassTint: 'rgba(28,29,32,0.55)',
+  onInk: '#0E0F11',
+  threadFriend: '#7A7C82',
+  glassTint: 'rgba(28,29,32,0.62)',
   glassEdge: 'rgba(255,255,255,0.18)',
   pinFriend: '#E8E8E6',
   pinCluster: '#F3F3F1',
@@ -81,26 +90,35 @@ export const DARK: ColorScheme = {
 };
 
 // ─── Type ──────────────────────────────────────────────────────────────
-// One family everywhere: the platform face (SF Pro on iOS, Inter elsewhere).
-// Hierarchy comes from size and weight: bold display sizes for titles and
-// place names, regular text for everything you read.
+// Two voices (docs/design-language.md §4):
+//  • Filo's voice: Mona Sans Wide (the Display Expanded cut, drawn for large
+//    sizes) for rank numerals, titles and place names. Same family as the
+//    portfolio site, but the width gives Filo its own character.
+//  • Reading: the platform face (SF Pro on iOS, Inter elsewhere) for
+//    everything you read in sentences, buttons and labels.
+// Custom faces carry their weight in the file, so their styles set no
+// fontWeight (iOS would otherwise substitute a system face).
 
 export const FONT = {
-  display: Platform.select({ ios: 'System', default: 'Inter-Bold' }) as string,
-  displaySemi: Platform.select({ ios: 'System', default: 'Inter-SemiBold' }) as string,
+  display: 'MonaSansWide-SemiBold',
+  displaySemi: 'MonaSansWide-Medium',
   ui: Platform.select({ ios: 'System', default: 'Inter' }) as string,
   uiMedium: Platform.select({ ios: 'System', default: 'Inter-Medium' }) as string,
   uiSemi: Platform.select({ ios: 'System', default: 'Inter-SemiBold' }) as string,
+  /** Rank numerals: wide and light at hero size, wide and medium inside beads. */
+  rank: 'MonaSansWide-Light',
+  rankStrong: 'MonaSansExpanded-Medium',
 };
 
 type TypeRamp =
   | 'hero' | 'title' | 'placeName' | 'heading' | 'body' | 'bodyStrong'
-  | 'callout' | 'label' | 'caption' | 'count';
+  | 'callout' | 'label' | 'caption' | 'count'
+  | 'rankHero' | 'rank' | 'rankBead';
 
 export const TYPE: Record<TypeRamp, TextStyle> = {
-  hero:       { fontFamily: FONT.display, fontSize: 34, lineHeight: 40, letterSpacing: -0.8, fontWeight: '700' },
-  title:      { fontFamily: FONT.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.6, fontWeight: '700' },
-  placeName:  { fontFamily: FONT.displaySemi, fontSize: 22, lineHeight: 27, letterSpacing: -0.4, fontWeight: '600' },
+  hero:       { fontFamily: FONT.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.6 },
+  title:      { fontFamily: FONT.display, fontSize: 24, lineHeight: 30, letterSpacing: -0.4 },
+  placeName:  { fontFamily: FONT.displaySemi, fontSize: 19, lineHeight: 24, letterSpacing: -0.2 },
   heading:    { fontFamily: FONT.uiSemi, fontSize: 17, lineHeight: 22, fontWeight: '600' },
   body:       { fontFamily: FONT.ui, fontSize: 16, lineHeight: 22 },
   bodyStrong: { fontFamily: FONT.uiSemi, fontSize: 16, lineHeight: 22, fontWeight: '600' },
@@ -108,6 +126,11 @@ export const TYPE: Record<TypeRamp, TextStyle> = {
   label:      { fontFamily: FONT.uiMedium, fontSize: 13, lineHeight: 17, fontWeight: '500' },
   caption:    { fontFamily: FONT.ui, fontSize: 12, lineHeight: 16 },
   count:      { fontFamily: FONT.uiMedium, fontSize: 13, lineHeight: 17, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  // Rank numerals: Filo's one typographic voice. Weight comes from the face.
+  // Proportional figures on purpose: Mona Sans's tabular 1 has a slab foot.
+  rankHero:   { fontFamily: FONT.rank, fontSize: 120, lineHeight: 124, letterSpacing: -3 },
+  rank:       { fontFamily: FONT.rank, fontSize: 32, lineHeight: 38, letterSpacing: -0.5 },
+  rankBead:   { fontFamily: FONT.rankStrong, fontSize: 13, lineHeight: 16 },
 };
 
 // ─── Space, shape ─────────────────────────────────────────────────────
@@ -119,6 +142,14 @@ export const RADIUS = { sm: 10, md: 16, lg: 22, xl: 30, capsule: 999 } as const;
 
 /** Minimum interactive size (Apple HIG). */
 export const HIT = 44;
+
+/** Control heights: every button, field and chip uses one of these. */
+export const CONTROL = { sm: 36, md: 44, lg: 52 } as const;
+
+/** Thread vocabulary geometry (docs/design-language.md §2). */
+export const BEAD = { dot: 12, row: 20, list: 28, hero: 44 } as const;
+export const KNOT = { strip: 24, row: 36, profile: 72 } as const;
+export const THREAD_WIDTH = 2;
 
 // ─── Motion ───────────────────────────────────────────────────────────
 // Springs are Reanimated `withSpring` configs, critically damped so simple UI

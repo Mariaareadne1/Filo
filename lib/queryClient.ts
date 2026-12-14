@@ -43,4 +43,10 @@ export const qk = {
   people: (q: string) => ['people', q] as const,
   discover: (lens: string, cat: string) => ['discover', lens, cat] as const,
   search: (q: string) => ['search', q] as const,
+  // Under ['place', placeId] so rerank/pin invalidations of qk.place() refresh it.
+  rankHistory: (placeId: string, userId: string, category: string) => ['place', placeId, 'rank-history', userId, category] as const,
+  // Under ['pins'] so pin writes, reranks and follow changes (all invalidate qk.pinsAll) refresh it.
+  crossedPlaces: (userId: string) => ['pins', 'crossed', userId] as const,
+  // Under ['feed'] so pin writes and follow changes refresh it.
+  threadsCrossed: (userId: string) => ['feed', 'threads-crossed', userId] as const,
 };

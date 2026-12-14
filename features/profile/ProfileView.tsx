@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Image } from 'expo-image';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import {
   useBoards, useFollowRequests, useFollowState, useProfile, useRankingSummary, useSetPrivacy, useToggleFollow, useUserPins,
 } from '../../lib/hooks';
@@ -12,21 +12,41 @@ import { CATEGORY_META } from '../../lib/categories';
 import { computeStreak } from '../../lib/streak';
 import { toUserMessage } from '../../lib/errors';
 import type { PinRow } from '../../lib/api/pins';
-import { Button, GlassIconButton, GlassSegmented } from '../../design/controls';
-import { Icon, PressableScale, Text, haptic } from '../../design/primitives';
-import { Bead, ThreadRow } from '../../design/Thread';
+import type { FollowState } from '../../lib/api/social';
+import { GlassIconButton, GlassSegmented } from '../../design/controls';
+import { Icon, PressableScale, Text } from '../../design/primitives';
+import { CategoryMark } from '../../design/CategoryMark';
 import { StatusScrim } from '../../design/StatusScrim';
+import { PullThread, usePullThread } from '../../design/PullThread';
 import { makeStyles, useTheme } from '../../design/theme';
-import { GUTTER, RADIUS, SPACE } from '../../design/tokens';
+import { GUTTER, HIT, MOTION, RADIUS, SPACE } from '../../design/tokens';
 import { useDockClearance } from '../../design/Dock';
 import { BoardCover } from '../boards/BoardCover';
+import { closestTwin } from '../social/twinsModel';
+import { useTwins } from '../social/useTwins';
+import { FollowButton } from '../social/FollowButton';
+import { ShareCardSheet } from '../share/ShareCardSheet';
+import { useJoinedAt } from './useJoinedAt';
+import { isBetaMember } from './beta';
+import { LoadError } from './LoadError';
+import { ProfileHeader, type CountItem } from './ProfileHeader';
+import { TopThree } from './TopThree';
+import { TwinTeaser } from './TwinTeaser';
 
 type PlacesTab = 'visited' | 'want_to_go';
+
+const MAX_PLACES = 40;
+const BOARD_COVER_HEIGHT = 96;
+const BOARD_CARD_WIDTH = 150;
+const PLACE_ICON = 34;
+const PLACE_MARK = 18;
+const BACK_ICON = 18;
+const ROW_HEIGHT = 56;
 
 /** One profile view for yourself and for others; privacy gates everything server-side. */
 export function ProfileView({ userId }: { userId: string }) {
   const s = useStyles();
-  const { colors } = useTheme();
+  const { colors, reduceMotion } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const clearance = useDockClearance();
@@ -41,7 +61,11 @@ export function ProfileView({ userId }: { userId: string }) {
   const followState = useFollowState(isOwn ? null : userId);
   const toggleFollow = useToggleFollow(userId);
   const setPrivacy = useSetPrivacy();
+  const twins = useTwins(isOwn ? me : null);
   const [tab, setTab] = useState<PlacesTab>('visited');
+  const [sharing, setSharing] = useState(false);
+  const joinedAt = useJoinedAt(userId);
+  const pull = usePullThread(() => Promise.all([profile.refetch(), pins.refetch(), ranks.refetch(), boards.refetch(), requests.refetch(), twins.refetch()]));
 
   const p = profile.data;
   const list = useMemo(() => (pins.data ?? []).filter((x) => x.status === tab), [pins.data, tab]);
@@ -50,6 +74,7 @@ export function ProfileView({ userId }: { userId: string }) {
   const state = followState.data ?? 'none';
   // RLS hides a private account's pins from non-followers; reflect that honestly.
   const locked = !isOwn && !!p?.is_private && state !== 'active';
+  const twin = useMemo(() => closestTwin(twins.data?.twins ?? []), [twins.data]);
 
   if (profile.isLoading) return <View style={[s.root, s.center]}><ActivityIndicator color={colors.inkSecondary} /></View>;
   if (!p) {
@@ -60,11 +85,23 @@ export function ProfileView({ userId }: { userId: string }) {
     );
   }
 
-  const refresh = () => Promise.all([profile.refetch(), pins.refetch(), ranks.refetch(), boards.refetch(), requests.refetch()]);
+  const openTwins = () => router.push('/(app)/twins');
+  const openFollows = (mode: 'followers' | 'following') =>
+    locked ? undefined : () => router.push({ pathname: '/(app)/follow-list', params: { userId, mode } });
+  const counts: CountItem[] = [
+    { label: `${p.pins} ${p.pins === 1 ? 'place' : 'places'}` },
+    { label: `${p.followers} ${p.followers === 1 ? 'follower' : 'followers'}`, onPress: openFollows('followers') },
+    { label: `${p.following} following`, onPress: openFollows('following') },
+    ...(isOwn && streak > 0 ? [{ label: `${streak} week streak` }] : []),
+  ];
 
-  const onFollow = () => {
-    haptic.select();
-    toggleFollow.mutate(state, { onError: (e) => Alert.alert("Couldn't update", toUserMessage(e)) });
+  const onFollow = async (current: FollowState): Promise<FollowState> => {
+    try {
+      return await toggleFollow.mutateAsync(current);
+    } catch (e) {
+      Alert.alert("Couldn't update", toUserMessage(e));
+      throw e;
+    }
   };
 
   const signOut = () =>
@@ -75,15 +112,17 @@ export function ProfileView({ userId }: { userId: string }) {
 
   return (
     <View style={{ flex: 1 }}>
-    <ScrollView
+    <Animated.ScrollView
       style={s.root}
       contentContainerStyle={{ paddingTop: insets.top + SPACE.md, paddingBottom: clearance + SPACE.lg }}
-      refreshControl={<RefreshControl refreshing={profile.isRefetching} onRefresh={refresh} tintColor={colors.inkSecondary} />}
+      onScroll={pull.onScroll}
+      scrollEventThrottle={16}
+      refreshControl={pull.refreshControl}
     >
       <View style={s.topBar}>
         {!isOwn ? (
           <PressableScale onPress={() => router.back()} style={s.back} accessibilityLabel="Back">
-            <Icon name="chevron.left" fallback="‹" size={18} color={colors.ink} />
+            <Icon name="chevron.left" fallback="‹" size={BACK_ICON} color={colors.ink} />
             <Text variant="bodyStrong">Back</Text>
           </PressableScale>
         ) : <View />}
@@ -91,39 +130,13 @@ export function ProfileView({ userId }: { userId: string }) {
           onPress={() => Share.share({ message: `@${p.username} on Filo, the map their friends would draw` })} />
       </View>
 
-      {/* Header */}
-      <View style={s.header}>
-        {p.avatar_url ? (
-          <Image source={{ uri: p.avatar_url }} style={s.avatar} contentFit="cover" accessibilityIgnoresInvertColors />
-        ) : (
-          <View style={[s.avatar, s.avatarFallback]}><Text variant="title">{p.display_name.slice(0, 1).toUpperCase()}</Text></View>
-        )}
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text variant="title" numberOfLines={2} accessibilityRole="header">{p.display_name}</Text>
-          <View style={s.handleRow}>
-            <Text variant="callout" tone="secondary">@{p.username}</Text>
-            {p.is_private ? <Icon name="lock.fill" fallback="🔒" size={12} color={colors.inkTertiary} /> : null}
-          </View>
-        </View>
-      </View>
-
-      <View style={s.stats}>
-        <Stat value={p.pins} label={p.pins === 1 ? 'place' : 'places'} />
-        <Stat value={p.followers} label={p.followers === 1 ? 'follower' : 'followers'} onPress={locked ? undefined : () => router.push({ pathname: '/(app)/follow-list', params: { userId, mode: 'followers' } })} />
-        <Stat value={p.following} label="following" onPress={locked ? undefined : () => router.push({ pathname: '/(app)/follow-list', params: { userId, mode: 'following' } })} />
-        {isOwn && streak > 0 ? <Stat value={streak} label="week streak" /> : null}
-      </View>
+      <ProfileHeader displayName={p.display_name} username={p.username} avatarUrl={p.avatar_url}
+        isPrivate={p.is_private} isOwn={isOwn} counts={counts} sinceBeta={isBetaMember(joinedAt.data)} />
 
       {!isOwn ? (
         <View style={s.section}>
-          <Button
-            label={state === 'active' ? 'Following' : state === 'pending' ? 'Requested' : p.is_private ? 'Request to follow' : 'Follow'}
-            kind={state === 'none' ? 'primary' : 'secondary'}
-            onPress={onFollow}
-            busy={toggleFollow.isPending}
-            accessibilityHint={state !== 'none' ? 'Tap to unfollow or cancel the request' : undefined}
-            testID="profile-follow"
-          />
+          <FollowButton state={state} username={p.username} isPrivate={p.is_private} onToggle={onFollow}
+            disabled={followState.isLoading} testID="profile-follow" />
         </View>
       ) : null}
 
@@ -145,48 +158,46 @@ export function ProfileView({ userId }: { userId: string }) {
         </View>
       ) : (
         <>
-          {/* Rankings */}
-          <SectionHead title="Rankings" action={isOwn ? 'Taste twins' : undefined} onAction={isOwn ? () => router.push('/(app)/twins') : undefined} />
-          {ranks.data && ranks.data.length > 0 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rankRow}>
-              {ranks.data.map((r) => (
-                <PressableScale key={r.category} style={s.rankCard}
-                  onPress={() => router.push({ pathname: '/(app)/rankings', params: { userId, category: r.category } })}
-                  accessibilityLabel={`${CATEGORY_META[r.category].plural}, ${r.count} ranked. Top: ${r.top[0] ?? ''}`}>
-                  <View style={s.rankHead}>
-                    <Icon name={CATEGORY_META[r.category].symbol} fallback={CATEGORY_META[r.category].glyph} size={14} color={colors.inkSecondary} />
-                    <Text variant="label" tone="secondary">{CATEGORY_META[r.category].short} · {r.count}</Text>
-                  </View>
-                  {r.top.map((name, i) => (
-                    <ThreadRow key={`${name}${i}`} knot={<Bead n={i + 1} strong={i === 0} size={20} />} railWidth={22}
-                      isFirst={i === 0} isLast={i === r.top.length - 1 && r.count <= r.top.length}>
-                      <Text variant="callout" numberOfLines={1}>{name}</Text>
-                    </ThreadRow>
-                  ))}
-                </PressableScale>
-              ))}
-            </ScrollView>
-          ) : (
+          {/* Top three in each category */}
+          <SectionHead title={isOwn ? 'Your top three' : 'Top three'}
+            action={isOwn && (ranks.data?.length ?? 0) > 0 ? 'Share' : undefined} onAction={() => setSharing(true)} />
+          {ranks.isError ? <LoadError onRetry={() => ranks.refetch()} /> : ranks.data && ranks.data.length > 0 ? (
+            <TopThree summary={ranks.data} isOwn={isOwn}
+              onOpen={(category) => router.push({ pathname: '/(app)/rankings', params: { userId, category } })} />
+          ) : ranks.isLoading ? null : (
             <Text variant="callout" tone="secondary" style={s.pad}>
-              {isOwn ? 'Rank places you’ve been and your lists appear here.' : 'No rankings yet.'}
+              {isOwn ? 'Rank places you’ve been and your top three appear here.' : 'No rankings yet.'}
             </Text>
           )}
+
+          {/* Closest taste twin (yours only; omitted when there is none) */}
+          {twin ? (
+            <>
+              <SectionHead title="Taste twin" action="All twins" onAction={openTwins} />
+              <TwinTeaser twin={twin} onPress={openTwins} />
+            </>
+          ) : null}
 
           {/* Boards (own) */}
           {isOwn ? (
             <>
-              <SectionHead title="Boards" action="See all" onAction={() => router.navigate('/(app)/boards')} />
-              {boards.data && boards.data.length > 0 ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rankRow}>
+              <SectionHead title="Boards" action={boards.data && boards.data.length > 0 ? 'See all' : undefined} onAction={() => router.navigate('/(app)/boards')} />
+              {boards.isError ? <LoadError onRetry={() => boards.refetch()} /> : boards.data && boards.data.length > 0 ? (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.boardRow}>
                   {boards.data.slice(0, 8).map((b) => (
                     <PressableScale key={b.id} style={s.boardCard} onPress={() => router.push(`/(app)/board/${b.id}`)} accessibilityLabel={`${b.name}, ${b.pinCount} places`}>
-                      <BoardCover covers={b.covers} categories={b.categories} name={b.name} height={96} />
+                      <BoardCover covers={b.covers} categories={b.categories} name={b.name} height={BOARD_COVER_HEIGHT} />
                       <Text variant="label" numberOfLines={1} style={s.boardName}>{b.name}</Text>
                     </PressableScale>
                   ))}
                 </ScrollView>
-              ) : (
-                <Text variant="callout" tone="secondary" style={s.pad}>No boards yet.</Text>
+              ) : boards.isLoading ? null : (
+                <View style={s.emptyRow}>
+                  <Text variant="callout" tone="secondary" style={s.emptyText}>Gather places into a guide.</Text>
+                  <PressableScale onPress={() => router.push('/board-modal/create')} style={s.emptyAction} accessibilityLabel="Create a board">
+                    <Text variant="label">Create a board</Text>
+                  </PressableScale>
+                </View>
               )}
             </>
           ) : null}
@@ -197,11 +208,13 @@ export function ProfileView({ userId }: { userId: string }) {
             <GlassSegmented value={tab} onChange={setTab} accessibilityLabel="Which places"
               options={[{ value: 'visited', label: 'Been' }, { value: 'want_to_go', label: 'Want to go' }]} />
           </View>
-          <View style={s.places}>
-            {pins.isLoading ? <ActivityIndicator /> : list.length === 0 ? (
+          <Animated.View key={tab} style={s.places}
+            entering={reduceMotion ? undefined : FadeIn.duration(MOTION.fadeMs).delay(MOTION.fadeMs / 2)}
+            exiting={reduceMotion ? undefined : FadeOut.duration(MOTION.fadeMs / 2)}>
+            {pins.isError ? <LoadError onRetry={() => pins.refetch()} style={s.flush} /> : pins.isLoading ? <ActivityIndicator color={colors.inkSecondary} /> : list.length === 0 ? (
               <Text variant="callout" tone="secondary">{tab === 'visited' ? 'Nothing marked as been yet.' : 'No saved places yet.'}</Text>
-            ) : list.slice(0, 40).map((pin) => <PlaceRow key={pin.id} pin={pin} />)}
-          </View>
+            ) : list.slice(0, MAX_PLACES).map((pin) => <PlaceRow key={pin.id} pin={pin} />)}
+          </Animated.View>
         </>
       )}
 
@@ -214,7 +227,7 @@ export function ProfileView({ userId }: { userId: string }) {
                 <Text variant="bodyStrong">Private account</Text>
                 <Text variant="caption" tone="secondary">Only approved followers see your places and rankings.</Text>
               </View>
-              <Switch value={p.is_private} trackColor={{ true: colors.thread }} disabled={setPrivacy.isPending}
+              <Switch value={p.is_private} trackColor={{ true: colors.ink }} disabled={setPrivacy.isPending}
                 accessibilityLabel="Private account"
                 onValueChange={(v) => setPrivacy.mutate(v, { onError: (e) => Alert.alert("Couldn't update", toUserMessage(e)) })} />
             </View>
@@ -223,30 +236,19 @@ export function ProfileView({ userId }: { userId: string }) {
               <Icon name="chevron.right" fallback="›" size={14} color={colors.inkTertiary} />
             </PressableScale>
             <PressableScale style={s.settingRow} onPress={signOut} accessibilityLabel="Sign out">
-              <Text variant="bodyStrong" tone="danger" style={{ flex: 1 }}>Sign out</Text>
+              <Text variant="bodyStrong" style={{ flex: 1 }}>Sign out</Text>
             </PressableScale>
           </View>
         </>
       ) : null}
-    </ScrollView>
+    </Animated.ScrollView>
+    <PullThread pull={pull} top={insets.top} />
     <StatusScrim />
+    {isOwn && sharing ? (
+      <ShareCardSheet visible onClose={() => setSharing(false)} userId={userId} name={p.username}
+        categories={(ranks.data ?? []).map((r) => r.category)} />
+    ) : null}
     </View>
-  );
-}
-
-function Stat({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
-  const s = useStyles();
-  const body = (
-    <>
-      <Text variant="heading">{value}</Text>
-      <Text variant="caption" tone="secondary">{label}</Text>
-    </>
-  );
-  if (!onPress) {
-    return <View style={s.stat} accessible accessibilityLabel={`${value} ${label}`}>{body}</View>;
-  }
-  return (
-    <PressableScale onPress={onPress} style={s.stat} accessibilityLabel={`${value} ${label}`}>{body}</PressableScale>
   );
 }
 
@@ -270,7 +272,7 @@ function PlaceRow({ pin }: { pin: PinRow }) {
   return (
     <PressableScale style={s.placeRow} onPress={() => router.navigate({ pathname: '/(app)/map', params: { place: pin.place_id } })}
       accessibilityLabel={`${pin.place.name}, ${meta.short}`} accessibilityHint="Shows it on the map">
-      <View style={s.placeIcon}><Icon name={meta.symbol} fallback={meta.glyph} size={15} color={colors.ink} /></View>
+      <View style={s.placeIcon}><CategoryMark category={pin.place.category} size={PLACE_MARK} color={colors.ink} /></View>
       <View style={{ flex: 1 }}>
         <Text variant="bodyStrong" numberOfLines={1}>{pin.place.name}</Text>
         <Text variant="caption" tone="secondary" numberOfLines={1}>
@@ -287,13 +289,7 @@ const useStyles = makeStyles((c) =>
     center: { alignItems: 'center', justifyContent: 'center' },
     pad: { paddingHorizontal: GUTTER },
     topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: GUTTER },
-    back: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
-    header: { flexDirection: 'row', alignItems: 'center', gap: SPACE.lg, paddingHorizontal: GUTTER, marginTop: SPACE.md },
-    avatar: { width: 72, height: 72, borderRadius: 36 },
-    avatarFallback: { backgroundColor: c.surfaceSunk, alignItems: 'center', justifyContent: 'center' },
-    handleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    stats: { flexDirection: 'row', paddingHorizontal: GUTTER, marginTop: SPACE.lg, gap: SPACE.xl },
-    stat: { alignItems: 'flex-start', minHeight: 44, justifyContent: 'center' },
+    back: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, minHeight: HIT },
     section: { paddingHorizontal: GUTTER, marginTop: SPACE.lg },
     banner: {
       marginHorizontal: GUTTER, marginTop: SPACE.lg, flexDirection: 'row', alignItems: 'center', gap: SPACE.md,
@@ -301,17 +297,19 @@ const useStyles = makeStyles((c) =>
     },
     locked: { alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.xxxl, paddingHorizontal: SPACE.xxl },
     sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: GUTTER, marginTop: SPACE.xxl, marginBottom: SPACE.sm },
-    rankRow: { paddingHorizontal: GUTTER, gap: SPACE.md },
-    rankCard: { width: 220, padding: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline },
-    rankHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
-    boardCard: { width: 150, borderRadius: RADIUS.md, overflow: 'hidden', backgroundColor: c.surface },
+    boardRow: { paddingHorizontal: GUTTER, gap: SPACE.md },
+    boardCard: { width: BOARD_CARD_WIDTH, borderRadius: RADIUS.md, overflow: 'hidden', backgroundColor: c.surface },
+    emptyRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: SPACE.md, paddingHorizontal: GUTTER },
+    emptyText: { flexShrink: 1 },
+    emptyAction: { minHeight: HIT, justifyContent: 'center' },
+    flush: { paddingHorizontal: 0 },
     boardName: { padding: SPACE.sm },
-    places: { paddingHorizontal: GUTTER, marginTop: SPACE.md, gap: 2 },
-    placeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 56 },
-    placeIcon: { width: 34, height: 34, borderRadius: RADIUS.sm, backgroundColor: c.surfaceSunk, alignItems: 'center', justifyContent: 'center' },
+    places: { paddingHorizontal: GUTTER, marginTop: SPACE.md, gap: SPACE.xxs },
+    placeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: ROW_HEIGHT },
+    placeIcon: { width: PLACE_ICON, height: PLACE_ICON, borderRadius: RADIUS.sm, backgroundColor: c.surfaceSunk, alignItems: 'center', justifyContent: 'center' },
     settings: { marginHorizontal: GUTTER, borderRadius: RADIUS.lg, backgroundColor: c.surface, overflow: 'hidden' },
     settingRow: {
-      flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 56, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.md,
+      flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: ROW_HEIGHT, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.md,
       borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.hairline,
     },
   }),

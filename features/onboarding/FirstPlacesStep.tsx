@@ -10,8 +10,11 @@ import { toUserMessage } from '../../lib/errors';
 import type { PinStatus } from '../../lib/api/pins';
 import { Button, GlassChip } from '../../design/controls';
 import { PressableScale, Text, haptic } from '../../design/primitives';
+import { LooseThread } from '../../design/Thread';
+import { footerClearance } from '../common/layout';
+import { mergeSettled } from './mergeSettled';
 import { makeStyles, useTheme } from '../../design/theme';
-import { GUTTER, RADIUS, SPACE } from '../../design/tokens';
+import { CONTROL, GUTTER, RADIUS, SPACE } from '../../design/tokens';
 
 const CAMPUS = { lat: 40.8075, lng: -73.9626 };
 
@@ -22,6 +25,7 @@ const CAMPUS = { lat: 40.8075, lng: -73.9626 };
  */
 export function FirstPlacesStep() {
   const s = useStyles();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [picked, setPicked] = useState<Category[]>(['cafe', 'food']);
@@ -33,8 +37,9 @@ export function FirstPlacesStep() {
     enabled: picked.length > 0,
     staleTime: 10 * 60_000,
     queryFn: async ({ signal }) => {
-      const lists = await Promise.all(picked.map((c) => browseNearby(c, CAMPUS, 5, signal).catch(() => [])));
-      return lists.flat();
+      // One category failing still shows the rest; all failing is an error, not "nothing nearby".
+      const results = await Promise.allSettled(picked.map((c) => browseNearby(c, CAMPUS, 5, signal)));
+      return mergeSettled(results);
     },
   });
 
@@ -72,17 +77,19 @@ export function FirstPlacesStep() {
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} style={{ flexGrow: 0 }}>
         {CATEGORIES.map((c) => (
-          <GlassChip key={c} label={CATEGORY_META[c].short} symbol={CATEGORY_META[c].symbol} fallback={CATEGORY_META[c].glyph}
+          <GlassChip key={c} label={CATEGORY_META[c].short} mark={c}
             selected={picked.includes(c)} onPress={() => toggle(c)} />
         ))}
       </ScrollView>
 
-      <ScrollView contentContainerStyle={[s.list, { paddingBottom: insets.bottom + 120 }]}>
-        {suggestions.isLoading ? <ActivityIndicator style={{ marginTop: SPACE.xl }} /> : null}
-        {suggestions.isError || (suggestions.isSuccess && suggestions.data.length === 0 && picked.length > 0) ? (
-          <Text variant="callout" tone="secondary" style={{ marginTop: SPACE.lg }}>
-            Suggestions aren't available right now. You can skip and search for places from the map.
-          </Text>
+      <ScrollView contentContainerStyle={[s.list, { paddingBottom: footerClearance(insets.bottom) }]}>
+        {suggestions.isLoading ? <ActivityIndicator style={s.loading} color={colors.inkSecondary} /> : null}
+        {suggestions.isError ? (
+          <LooseThread title="Couldn't load this." action={<Button label="Try again" onPress={() => suggestions.refetch()} />} />
+        ) : picked.length === 0 ? (
+          <LooseThread title="Pick a kind of place to see spots near campus." />
+        ) : suggestions.isSuccess && suggestions.data.length === 0 ? (
+          <LooseThread title="Nothing nearby for these yet." body="You can skip and search for places from the map." />
         ) : null}
         {(suggestions.data ?? []).map((p) => (
           <SuggestionRow key={p.providerId} place={p} status={saved[p.providerId] ?? null} onMark={(st) => mark(p, st)} />
@@ -123,7 +130,7 @@ function SuggestionRow({ place, status, onMark }: { place: PlaceCandidate; statu
         </Text>
       </View>
       {opt('visited', 'Been')}
-      {opt('want_to_go', 'Want')}
+      {opt('want_to_go', 'Want to go')}
     </View>
   );
 }
@@ -134,8 +141,9 @@ const useStyles = makeStyles((c) =>
     head: { paddingHorizontal: GUTTER, gap: SPACE.sm, marginBottom: SPACE.md },
     chips: { paddingHorizontal: GUTTER, gap: SPACE.sm },
     list: { paddingHorizontal: GUTTER, paddingTop: SPACE.md },
-    row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 60, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.hairline },
-    opt: { minHeight: 36, minWidth: 58, paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: c.hairline, alignItems: 'center', justifyContent: 'center' },
+    loading: { marginTop: SPACE.xl },
+    row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: CONTROL.lg + SPACE.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.hairline },
+    opt: { minHeight: CONTROL.sm, minWidth: CONTROL.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: c.hairline, alignItems: 'center', justifyContent: 'center' },
     footer: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: GUTTER, paddingTop: SPACE.md, backgroundColor: c.bg },
   }),
 );

@@ -4,11 +4,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFollowRequests, useRespondToRequest } from '../../lib/hooks';
 import { toUserMessage } from '../../lib/errors';
 import { Button } from '../../design/controls';
-import { Icon, PressableScale, Text, haptic } from '../../design/primitives';
+import { PressableScale, Text, haptic } from '../../design/primitives';
+import { Knot, LooseThread } from '../../design/Thread';
 import { StatusScrim } from '../../design/StatusScrim';
 import { makeStyles, useTheme } from '../../design/theme';
-import { GUTTER, SPACE } from '../../design/tokens';
+import { CONTROL, GUTTER, HIT, KNOT, SPACE } from '../../design/tokens';
 import { useDockClearance } from '../../design/Dock';
+import { BackButton } from '../common/BackButton';
 
 /** Incoming follow requests (private accounts). Approve or decline each. */
 export function RequestsScreen() {
@@ -21,16 +23,17 @@ export function RequestsScreen() {
   const respond = useRespondToRequest();
 
   const act = (followerId: string, accept: boolean) => {
-    haptic.select();
-    respond.mutate({ followerId, accept }, { onError: (e) => Alert.alert("Couldn't update the request", toUserMessage(e)) });
+    if (!accept) haptic.select();
+    respond.mutate({ followerId, accept }, {
+      // Approving adds someone to your circle: the commit haptic marks it.
+      onSuccess: () => { if (accept) haptic.commit(); },
+      onError: (e) => Alert.alert("Couldn't update the request", toUserMessage(e)),
+    });
   };
 
   return (
     <View style={[s.root, { paddingTop: insets.top + SPACE.sm }]}>
-      <PressableScale onPress={() => router.back()} style={s.back} accessibilityLabel="Back">
-        <Icon name="chevron.left" fallback="‹" size={18} color={colors.ink} />
-        <Text variant="bodyStrong">Back</Text>
-      </PressableScale>
+      <BackButton fallback="/(app)/profile" style={s.back} />
       <FlatList
         data={requests.data ?? []}
         keyExtractor={(r) => r.follower.id}
@@ -42,9 +45,9 @@ export function RequestsScreen() {
           </View>
         }
         ListEmptyComponent={
-          requests.isLoading ? <ActivityIndicator /> :
-          requests.isError ? <Text variant="callout" tone="secondary">{toUserMessage(requests.error)}</Text> :
-          <Text variant="callout" tone="secondary">No pending requests.</Text>
+          requests.isLoading ? <ActivityIndicator color={colors.inkSecondary} /> :
+          requests.isError ? <LooseThread kind="tangle" title="Couldn't load this." action={<Button label="Try again" onPress={() => requests.refetch()} />} /> :
+          <LooseThread title="No requests waiting." />
         }
         renderItem={({ item }) => {
           const busy = respond.isPending && respond.variables?.followerId === item.follower.id;
@@ -52,14 +55,15 @@ export function RequestsScreen() {
             <View style={s.row}>
               <PressableScale style={s.who} onPress={() => router.push(`/(app)/user/${item.follower.id}`)}
                 accessibilityLabel={`${item.follower.display_name}, @${item.follower.username}`}>
-                <View style={s.avatar}><Text variant="label">{item.follower.display_name.slice(0, 1).toUpperCase()}</Text></View>
-                <View style={{ flex: 1 }}>
+                <Knot name={item.follower.display_name} size={KNOT.row} />
+                <View style={s.body}>
                   <Text variant="bodyStrong" numberOfLines={1}>{item.follower.display_name}</Text>
                   <Text variant="caption" tone="secondary">@{item.follower.username}</Text>
                 </View>
               </PressableScale>
-              <Button kind="secondary" label="Decline" onPress={() => act(item.follower.id, false)} disabled={busy} style={s.btn} />
-              <Button label="Approve" onPress={() => act(item.follower.id, true)} busy={busy} style={s.btn} />
+              {/* Quiet per-row actions: a filled button repeated down the list is too loud. */}
+              <Button kind="quiet" label="Decline" accessibilityLabel={`Decline @${item.follower.username}`} hitSlop={SPACE.xs} onPress={() => act(item.follower.id, false)} disabled={busy} style={s.btn} />
+              <Button kind="secondary" label="Approve" accessibilityLabel={`Approve @${item.follower.username}`} hitSlop={SPACE.xs} onPress={() => act(item.follower.id, true)} busy={busy} style={s.btn} />
             </View>
           );
         }}
@@ -72,12 +76,12 @@ export function RequestsScreen() {
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: c.bg },
-    back: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: GUTTER, minHeight: 44, alignSelf: 'flex-start' },
+    back: { paddingHorizontal: GUTTER },
     list: { paddingHorizontal: GUTTER, gap: SPACE.sm },
     head: { gap: SPACE.xs, marginBottom: SPACE.lg },
-    row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 64 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: HIT + SPACE.lg },
     who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
-    avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.surfaceSunk, alignItems: 'center', justifyContent: 'center' },
-    btn: { minHeight: 38, paddingHorizontal: SPACE.md },
+    body: { flex: 1 },
+    btn: { minHeight: CONTROL.sm, paddingHorizontal: SPACE.md },
   }),
 );

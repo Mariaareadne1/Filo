@@ -8,7 +8,7 @@ import { EMAIL_RE, normalizeEmail } from '../../lib/validation';
 import { Button } from '../../design/controls';
 import { Text } from '../../design/primitives';
 import { makeStyles, useTheme } from '../../design/theme';
-import { GUTTER, RADIUS, SPACE } from '../../design/tokens';
+import { CONTROL, RADIUS, SPACE } from '../../design/tokens';
 
 /**
  * Early UX check against the server allowlist (the users trigger is the
@@ -97,12 +97,12 @@ export function EmailStep() {
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: c.bg },
-    inner: { flex: 1, paddingHorizontal: GUTTER + 4 },
+    inner: { flex: 1, paddingHorizontal: SPACE.xl },
     wordmark: { fontSize: 72, lineHeight: 80, letterSpacing: -2 },
     tagline: { marginTop: SPACE.sm, maxWidth: 320 },
     form: { gap: SPACE.md },
     input: {
-      height: 54, borderRadius: RADIUS.md, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface,
+      minHeight: CONTROL.lg, borderRadius: RADIUS.md, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface,
       paddingHorizontal: SPACE.lg, fontSize: 17, color: c.ink,
     },
     fine: { textAlign: 'center' },

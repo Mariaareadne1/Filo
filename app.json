@@ -21,7 +21,12 @@
           "remote-notification"
         ]
       },
-      "bundleIdentifier": "com.anonymous.Filo"
+      "bundleIdentifier": "com.anonymous.Filo",
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.com.anonymous.Filo"
+        ]
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -45,7 +50,9 @@
       "expo-location",
       "expo-notifications",
       "@rnmapbox/maps",
-      "expo-font"
+      "expo-font",
+      "expo-audio",
+      "@bacons/apple-targets"
     ]
   }
 }

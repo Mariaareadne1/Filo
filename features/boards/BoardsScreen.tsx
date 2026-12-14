@@ -1,13 +1,15 @@
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBoards } from '../../lib/hooks';
 import { useSession } from '../../lib/session';
-import { toUserMessage } from '../../lib/errors';
 import type { BoardSummary } from '../../lib/api/boards';
 import { Button, GlassIconButton } from '../../design/controls';
 import { Icon, PressableScale, Text } from '../../design/primitives';
+import { LooseThread } from '../../design/Thread';
 import { StatusScrim } from '../../design/StatusScrim';
+import { PullThread, usePullThread } from '../../design/PullThread';
 import { makeStyles, useTheme } from '../../design/theme';
 import { FONT, GUTTER, RADIUS, SHADOW, SPACE } from '../../design/tokens';
 import { useDockClearance } from '../../design/Dock';
@@ -18,53 +20,53 @@ const VIS_SYMBOL = { private: 'lock.fill', friends: 'person.2.fill', public: 'li
 
 export function BoardsScreen() {
   const s = useStyles();
-  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const clearance = useDockClearance();
   const { userId } = useSession();
   const boards = useBoards(userId);
+  const hasBoards = (boards.data?.length ?? 0) > 0;
+  const create = () => router.push('/board-modal/create');
+  const pull = usePullThread(() => boards.refetch());
 
   const header = (
     <View style={s.header}>
       <View style={{ flex: 1 }}>
         <Text variant="title" accessibilityRole="header">Boards</Text>
-        <Text variant="callout" tone="secondary">City guides for a friend, a date or a slow Sunday</Text>
+        {hasBoards ? <Text variant="callout" tone="secondary">City guides for a friend, a date or a slow Sunday</Text> : null}
       </View>
-      <GlassIconButton symbol="plus" fallback="+" label="New board" onPress={() => router.push('/board-modal/create')} testID="boards-new" />
+      {/* Empty state owns the single "Create a board" (docs/design-language.md §10). */}
+      {hasBoards ? <GlassIconButton symbol="plus" fallback="+" label="New board" onPress={create} testID="boards-new" /> : null}
     </View>
   );
 
   return (
     <View style={[s.root, { paddingTop: insets.top + SPACE.md }]}>
-      <FlatList
+      <Animated.FlatList
         data={boards.data ?? []}
         keyExtractor={(b) => b.id}
         numColumns={2}
         columnWrapperStyle={s.colGap}
         contentContainerStyle={[s.list, { paddingBottom: clearance + SPACE.lg }]}
         ListHeaderComponent={header}
-        refreshControl={<RefreshControl refreshing={boards.isRefetching} onRefresh={() => boards.refetch()} tintColor={colors.inkSecondary} />}
+        onScroll={pull.onScroll}
+        scrollEventThrottle={16}
+        refreshControl={pull.refreshControl}
         renderItem={({ item }) => <BoardCard board={item} onPress={() => router.push(`/(app)/board/${item.id}`)} />}
         ListEmptyComponent={
           boards.isLoading ? <ActivityIndicator style={{ marginTop: SPACE.xxl }} /> :
           boards.isError ? (
-            <View style={s.empty}>
-              <Text variant="callout" tone="secondary">{toUserMessage(boards.error, "Couldn't load your boards.")}</Text>
-              <Button kind="secondary" label="Try again" onPress={() => boards.refetch()} />
-            </View>
+            <LooseThread kind="tangle" title="Couldn't load this." action={<Button label="Try again" onPress={() => boards.refetch()} />} />
           ) : (
-            <View style={s.empty}>
-              <Icon name="square.stack" fallback="▤" size={34} color={colors.inkTertiary} />
-              <Text variant="heading">No boards yet</Text>
-              <Text variant="callout" tone="secondary" style={{ textAlign: 'center' }}>
-                Group places into a guide like “Late night eats” and share it with one link.
-              </Text>
-              <Button label="Create a board" onPress={() => router.push('/board-modal/create')} />
-            </View>
+            <LooseThread
+              title="Gather places into a guide."
+              body="A slow Sunday, a first date, a friend's visit."
+              action={<Button label="Create a board" onPress={create} testID="boards-create" />}
+            />
           )
         }
       />
+      <PullThread pull={pull} top={insets.top} />
       <StatusScrim />
     </View>
   );
@@ -97,9 +99,8 @@ const useStyles = makeStyles((c) =>
     colGap: { gap: SPACE.md },
     header: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.md, marginBottom: SPACE.md },
     card: { flex: 1, maxWidth: '50%', borderRadius: RADIUS.lg, backgroundColor: c.surface, overflow: 'hidden', ...SHADOW.card },
-    cardBody: { padding: SPACE.md, gap: 4 },
+    cardBody: { padding: SPACE.md, gap: SPACE.xs },
     cardTitle: { fontFamily: FONT.displaySemi, fontWeight: '600', fontSize: 17, lineHeight: 21 },
-    meta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    empty: { alignItems: 'center', gap: SPACE.md, paddingTop: SPACE.xxxl, paddingHorizontal: SPACE.xl },
+    meta: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs },
   }),
 );

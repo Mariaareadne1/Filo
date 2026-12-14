@@ -3,7 +3,9 @@ import { ActivityIndicator, StyleProp, StyleSheet, View, ViewStyle } from 'react
 import { Glass } from './Glass';
 import { Icon, PressableScale, Text, haptic } from './primitives';
 import { makeStyles, useTheme } from './theme';
-import { HIT, RADIUS, SPACE } from './tokens';
+import { CategoryMark } from './CategoryMark';
+import { CONTROL, HIT, RADIUS, SPACE } from './tokens';
+import type { Category } from '../lib/categories';
 
 // ─── GlassChip ────────────────────────────────────────────────────────
 interface ChipProps {
@@ -12,11 +14,13 @@ interface ChipProps {
   onPress: () => void;
   symbol?: string;
   fallback?: string;
+  /** Filo's own category mark; preferred over an SF Symbol. */
+  mark?: Category;
   testID?: string;
 }
 
-/** Filter chip floating over the map. Selected = thread-tinted glass. */
-export function GlassChip({ label, selected, onPress, symbol, fallback, testID }: ChipProps) {
+/** Filter chip floating over the map. Selected = ink (filters are never red). */
+export function GlassChip({ label, selected, onPress, symbol, fallback, mark, testID }: ChipProps) {
   const s = useStyles();
   const { colors } = useTheme();
   return (
@@ -27,9 +31,10 @@ export function GlassChip({ label, selected, onPress, symbol, fallback, testID }
       accessibilityState={{ selected: !!selected }}
       testID={testID}
     >
-      <Glass variant="clear" interactive tint={selected ? colors.thread : undefined} style={s.chip}>
-        {symbol ? <Icon name={symbol} fallback={fallback ?? ''} size={13} color={selected ? colors.onThread : colors.ink} /> : null}
-        <Text variant="label" style={{ color: selected ? colors.onThread : colors.ink }}>{label}</Text>
+      <Glass variant="clear" interactive tint={selected ? colors.ink : undefined} style={s.chip}>
+        {mark ? <CategoryMark category={mark} size={15} color={selected ? colors.onInk : colors.ink} />
+          : symbol ? <Icon name={symbol} fallback={fallback ?? ''} size={13} color={selected ? colors.onInk : colors.ink} /> : null}
+        <Text variant="label" style={{ color: selected ? colors.onInk : colors.ink }}>{label}</Text>
       </Glass>
     </PressableScale>
   );
@@ -54,13 +59,13 @@ export function GlassSegmented<T extends string>({ value, options, onChange, acc
           return (
             <PressableScale
               key={o.value}
-              style={[s.segment, active && { backgroundColor: colors.surface }]}
+              style={[s.segment, active && { backgroundColor: colors.ink }]}
               accessibilityRole="radio"
               accessibilityState={{ checked: active }}
               accessibilityLabel={o.label}
               onPress={() => { if (!active) { haptic.select(); onChange(o.value); } }}
             >
-              <Text variant="label" tone={active ? 'primary' : 'secondary'}>{o.label}</Text>
+              <Text variant="label" tone={active ? undefined : 'secondary'} style={active ? { color: colors.onInk } : undefined}>{o.label}</Text>
             </PressableScale>
           );
         })}
@@ -86,7 +91,7 @@ interface IconButtonProps {
 export function GlassIconButton({ symbol, fallback, label, onPress, size = HIT, tint, iconColor, busy, style, testID }: IconButtonProps) {
   const { colors } = useTheme();
   return (
-    <PressableScale onPress={onPress} accessibilityLabel={label} testID={testID} style={style}>
+    <PressableScale onPress={onPress} disabled={busy} accessibilityLabel={label} accessibilityState={{ busy: !!busy }} testID={testID} style={style}>
       <Glass radius={size / 2} interactive tint={tint} style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
         {busy ? <ActivityIndicator color={iconColor ?? colors.ink} /> : <Icon name={symbol} fallback={fallback} size={size * 0.42} color={iconColor ?? colors.ink} />}
       </Glass>
@@ -106,21 +111,28 @@ interface ButtonProps {
   style?: StyleProp<ViewStyle>;
   testID?: string;
   accessibilityHint?: string;
+  /** Overrides the label for screen readers ("Follow @dee"). */
+  accessibilityLabel?: string;
+  /** Extends the tap area of compact (CONTROL.sm) buttons to 44pt. */
+  hitSlop?: number;
   children?: ReactNode;
 }
 
-export function Button({ label, onPress, kind = 'primary', symbol, fallback, busy, disabled, style, testID, accessibilityHint }: ButtonProps) {
+export function Button({ label, onPress, kind = 'primary', symbol, fallback, busy, disabled, style, testID, accessibilityHint, accessibilityLabel, hitSlop }: ButtonProps) {
   const s = useStyles();
   const { colors } = useTheme();
-  const bg = { primary: colors.thread, secondary: colors.surfaceSunk, quiet: 'transparent', danger: 'transparent' }[kind];
-  const fg = { primary: colors.onThread, secondary: colors.ink, quiet: colors.ink, danger: colors.danger }[kind];
+  // Primary is ink: red is reserved for "yours" (docs/design-language.md §1).
+  // Destructive is ink text with a trash mark, always behind a confirm.
+  const bg = { primary: colors.ink, secondary: colors.surfaceSunk, quiet: 'transparent', danger: 'transparent' }[kind];
+  const fg = { primary: colors.onInk, secondary: colors.ink, quiet: colors.ink, danger: colors.ink }[kind];
   return (
     <PressableScale
       onPress={onPress}
       disabled={disabled || busy}
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ busy: !!busy }}
+      accessibilityState={{ busy: !!busy, disabled: !!disabled }}
+      hitSlop={hitSlop}
       testID={testID}
       style={[s.button, { backgroundColor: bg }, (kind === 'quiet' || kind === 'danger') && s.buttonBare, style]}
     >
@@ -128,7 +140,9 @@ export function Button({ label, onPress, kind = 'primary', symbol, fallback, bus
         <ActivityIndicator color={fg} />
       ) : (
         <>
-          {symbol ? <Icon name={symbol} fallback={fallback ?? ''} size={16} color={fg} /> : null}
+          {symbol || kind === 'danger'
+            ? <Icon name={symbol ?? 'trash'} fallback={fallback ?? ''} size={16} color={fg} />
+            : null}
           <Text variant="bodyStrong" style={{ color: fg }}>{label}</Text>
         </>
       )}
@@ -139,17 +153,17 @@ export function Button({ label, onPress, kind = 'primary', symbol, fallback, bus
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
     chip: {
-      flexDirection: 'row', alignItems: 'center', gap: 6,
-      paddingHorizontal: 14, minHeight: 34, justifyContent: 'center',
+      flexDirection: 'row', alignItems: 'center', gap: SPACE.sm,
+      paddingHorizontal: SPACE.md + SPACE.xxs, minHeight: CONTROL.sm, justifyContent: 'center',
     },
-    segmented: { padding: 3 },
+    segmented: { padding: SPACE.xs },
     segmentedRow: { flexDirection: 'row' },
     segment: {
-      minHeight: 32, paddingHorizontal: 14, borderRadius: RADIUS.capsule,
+      minHeight: CONTROL.sm, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.capsule,
       alignItems: 'center', justifyContent: 'center',
     },
     button: {
-      minHeight: 50, borderRadius: RADIUS.md, paddingHorizontal: SPACE.lg,
+      minHeight: CONTROL.lg, borderRadius: RADIUS.md, paddingHorizontal: SPACE.lg,
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm,
       borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline,
     },

@@ -1,18 +1,23 @@
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFeed } from '../../lib/hooks';
+import { useFeed, useProfile } from '../../lib/hooks';
+import { useSession } from '../../lib/session';
 import { CATEGORY_META } from '../../lib/categories';
 import { placePhotoUrl } from '../../lib/search';
-import { toUserMessage } from '../../lib/errors';
 import type { FeedItem } from '../../lib/api/social';
 import { Button } from '../../design/controls';
-import { Icon, PressableScale, Text } from '../../design/primitives';
+import { PressableScale, Text, haptic } from '../../design/primitives';
+import { CategoryMark } from '../../design/CategoryMark';
+import { Knot, LooseThread } from '../../design/Thread';
 import { StatusScrim } from '../../design/StatusScrim';
+import { PullThread, usePullThread } from '../../design/PullThread';
 import { makeStyles, useTheme } from '../../design/theme';
-import { FONT, GUTTER, RADIUS, SPACE } from '../../design/tokens';
+import { FONT, GUTTER, KNOT, RADIUS, SPACE } from '../../design/tokens';
 import { useDockClearance } from '../../design/Dock';
+import { BackButton } from '../common/BackButton';
 
 /** How long ago, in calm words. */
 function ago(iso: string): string {
@@ -36,39 +41,41 @@ export function FeedScreen() {
   const router = useRouter();
   const clearance = useDockClearance();
   const feed = useFeed();
+  const { userId } = useSession();
+  // Only to tell "no friends yet" apart from "friends, but quiet".
+  const me = useProfile(userId);
   const items = feed.data?.pages.flat() ?? [];
+  const pull = usePullThread(() => Promise.all([feed.refetch(), me.refetch()]));
+  const noFriends = me.data != null && me.data.following === 0;
 
   return (
     <View style={[s.root, { paddingTop: insets.top + SPACE.sm }]}>
-      <PressableScale onPress={() => (router.canGoBack() ? router.back() : router.navigate('/(app)/discover'))} style={s.back} accessibilityLabel="Back">
-        <Icon name="chevron.left" fallback="‹" size={18} color={colors.ink} />
-        <Text variant="bodyStrong">Discover</Text>
-      </PressableScale>
-      <FlatList
+      <BackButton fallback="/(app)/discover" style={s.back} />
+      <Animated.FlatList
         data={items}
         keyExtractor={(i) => i.pin_id}
         contentContainerStyle={[s.list, { paddingBottom: clearance }]}
-        refreshControl={<RefreshControl refreshing={feed.isRefetching && !feed.isFetchingNextPage} onRefresh={() => feed.refetch()} tintColor={colors.inkSecondary} />}
+        onScroll={pull.onScroll}
+        scrollEventThrottle={16}
+        refreshControl={pull.refreshControl}
         ListHeaderComponent={<Text variant="title" style={s.title} accessibilityRole="header">Friend activity</Text>}
         onEndReachedThreshold={0.4}
         onEndReached={() => { if (feed.hasNextPage && !feed.isFetchingNextPage) feed.fetchNextPage(); }}
-        renderItem={({ item }) => <FeedRow item={item} onPress={() => router.navigate({ pathname: '/(app)/map', params: { place: item.place_id } })} />}
-        ListEmptyComponent={feed.isLoading ? <ActivityIndicator /> : feed.isError ? (
-          <View style={s.empty}>
-            <Text variant="callout" tone="secondary">{toUserMessage(feed.error, "Couldn't load activity.")}</Text>
-            <Button kind="secondary" label="Try again" onPress={() => feed.refetch()} />
-          </View>
+        renderItem={({ item }) => <FeedRow item={item} onPress={() => { haptic.select(); router.navigate({ pathname: '/(app)/map', params: { place: item.place_id } }); }} />}
+        ListEmptyComponent={feed.isLoading ? <ActivityIndicator color={colors.inkSecondary} /> : feed.isError ? (
+          <LooseThread kind="tangle" title="Couldn't load this." action={<Button label="Try again" onPress={() => feed.refetch()} />} />
+        ) : noFriends ? (
+          <LooseThread kind="unknotted" title="Tie your first knot." body="Follow a friend and what they save shows up here."
+            action={<Button label="Find friends" onPress={() => router.push('/pin/search')} />} />
         ) : (
-          <View style={s.empty}>
-            <Text variant="heading">Quiet so far</Text>
-            <Text variant="callout" tone="secondary" style={{ textAlign: 'center' }}>Follow friends to see what they save. Nothing here is ever sponsored.</Text>
-          </View>
+          <LooseThread title="Quiet so far." body="Follow friends to see what they save. Nothing here is ever sponsored." />
         )}
         ListFooterComponent={items.length > 0 ? (
           feed.isFetchingNextPage ? <ActivityIndicator style={{ margin: SPACE.lg }} /> :
           !feed.hasNextPage ? <Text variant="caption" tone="tertiary" style={s.end}>You're all caught up.</Text> : null
         ) : null}
       />
+      <PullThread pull={pull} top={insets.top} />
       <StatusScrim />
     </View>
   );
@@ -83,14 +90,14 @@ function FeedRow({ item, onPress }: { item: FeedItem; onPress: () => void }) {
   return (
     <PressableScale style={s.row} onPress={onPress} pressedScale={0.99}
       accessibilityLabel={`@${item.username} ${verb} ${item.place_name}${item.impression ? `: ${item.impression}` : ''}, ${ago(item.created_at)} ago`}>
-      <View style={s.avatar}><Text variant="label">{item.display_name.slice(0, 1).toUpperCase()}</Text></View>
-      <View style={{ flex: 1, gap: 3 }}>
+      <Knot name={item.display_name} size={KNOT.row} />
+      <View style={s.body}>
         <Text variant="callout">
           <Text variant="bodyStrong">@{item.username}</Text> <Text variant="callout" tone="secondary">{verb}</Text>
         </Text>
         <Text variant="heading" style={s.place} numberOfLines={2}>{item.place_name}</Text>
         <View style={s.meta}>
-          <Icon name={meta.symbol} fallback={meta.glyph} size={11} color={colors.inkTertiary} />
+          <CategoryMark category={item.category} size={13} color={colors.inkTertiary} />
           <Text variant="caption" tone="tertiary">{meta.short} · {ago(item.created_at)}</Text>
         </View>
         {item.impression ? <Text variant="callout" style={s.quote}>“{item.impression}”</Text> : null}
@@ -103,16 +110,15 @@ function FeedRow({ item, onPress }: { item: FeedItem; onPress: () => void }) {
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: c.bg },
-    back: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: GUTTER, minHeight: 44, alignSelf: 'flex-start' },
+    back: { paddingHorizontal: GUTTER },
     title: { marginBottom: SPACE.md },
     list: { paddingHorizontal: GUTTER },
     row: { flexDirection: 'row', gap: SPACE.md, paddingVertical: SPACE.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.hairline },
-    avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.surfaceSunk, alignItems: 'center', justifyContent: 'center' },
+    body: { flex: 1, gap: SPACE.xs },
     place: { fontFamily: FONT.displaySemi, fontWeight: '600', fontSize: 19, lineHeight: 23 },
-    meta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    quote: { marginTop: 2 },
+    meta: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs },
+    quote: { marginTop: SPACE.xxs },
     thumb: { width: 64, height: 64, borderRadius: RADIUS.sm },
-    empty: { alignItems: 'center', gap: SPACE.sm, paddingTop: SPACE.xxxl },
     end: { textAlign: 'center', padding: SPACE.xl },
   }),
 );

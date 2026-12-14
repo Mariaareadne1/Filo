@@ -1,22 +1,30 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useQuery } from '@tanstack/react-query';
+import Animated from 'react-native-reanimated';
+import { keepPreviousData, useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useSession } from '../../lib/session';
+import { useProfile } from '../../lib/hooks';
 import { CATEGORIES, CATEGORY_META, type Category } from '../../lib/categories';
 import { parseQuery } from '../../lib/discovery/parseQuery';
 import { fetchLens, fetchLikeYou, searchDiscovery, type DiscoveryResult, type LensId } from '../../lib/api/discovery';
 import { toUserMessage } from '../../lib/errors';
+import { qk } from '../../lib/queryClient';
 import { Glass } from '../../design/Glass';
-import { GlassChip, GlassIconButton } from '../../design/controls';
+import { Button, GlassChip, GlassIconButton } from '../../design/controls';
 import { Icon, PressableScale, Text, haptic } from '../../design/primitives';
 import { StatusScrim } from '../../design/StatusScrim';
+import { LooseThread } from '../../design/Thread';
+import { PullThread, usePullThread } from '../../design/PullThread';
 import { makeStyles, useTheme } from '../../design/theme';
-import { GUTTER, RADIUS, SPACE } from '../../design/tokens';
+import { CONTROL, GUTTER, RADIUS, SPACE, TYPE } from '../../design/tokens';
 import { useDockClearance } from '../../design/Dock';
 import { useLocationAccess } from '../map/useLocationAccess';
-import { PlaceCard, PlaceRow } from './PlaceCard';
+import { CARD_BODY, PlaceCard, PlaceRow, STAMP_MIN_HEIGHT } from './PlaceCard';
+import { PlaceStampSkeleton } from './PlaceStamp';
+import { myMarksKeys, useMyMarks, type MyMark } from './useMyMarks';
+import { useTearToSave } from './useTearToSave';
 
 const EXAMPLES = [
   'Quiet cafes to work in the afternoon',
@@ -25,15 +33,21 @@ const EXAMPLES = [
   'Dinner near campus my friends saved',
 ];
 
-/** Each section says in one plain line what it is. Empty sections are hidden. */
-const LENSES: { id: LensId; title: string; about: string; featured?: boolean }[] = [
-  { id: 'new_to_network', title: 'New from your friends', about: 'Saved by friends this month, not on your map yet', featured: true },
-  { id: 'like_you', title: 'From people with your taste', about: 'Favorites of people who rank places like you do' },
-  { id: 'hidden_gems', title: 'Hidden gems', about: 'Friends love them, few people know them' },
-  { id: 'disagree', title: 'Friends disagree', about: 'Your friends rank these very differently' },
-  { id: 'trending', title: 'Trending near campus', about: 'Saved by the most people nearby in the last two weeks' },
-  { id: 'most_pinned', title: 'Most saved', about: 'The places the most people have on their maps' },
+/**
+ * Each title says whose places these are and why they're here
+ * (docs/design-language.md §9). Empty sections are hidden.
+ */
+interface Lens { id: LensId; title: string; about: string; featured?: boolean }
+const LENSES: Lens[] = [
+  { id: 'new_to_network', title: 'Saved by friends this month', about: 'Not on your map yet', featured: true },
+  { id: 'like_you', title: 'Ranked high by people with your taste', about: 'Their favorites, from lists that rank like yours' },
+  { id: 'hidden_gems', title: 'Loved by friends, known by few', about: 'A friend ranks it near the top, and few people have it pinned' },
+  { id: 'disagree', title: 'Where your friends disagree', about: 'One friend ranks it high, another low' },
+  { id: 'trending', title: 'Saved most near campus lately', about: 'The most new saves nearby in the last two weeks' },
+  { id: 'most_pinned', title: 'On the most maps', about: 'The places the most people have saved' },
 ];
+
+const NO_FRIENDS = 'Follow a few friends and their places will show up here.';
 
 const CARD = { width: 220, image: 120 };
 const FEATURED = { width: 300, image: 170 };
@@ -60,6 +74,22 @@ export function DiscoverScreen() {
   const [cat, setCat] = useState<Category | null>(null);
   const q = useDebounced(query.trim(), 300);
   const parsed = useMemo(() => (q.length >= 2 ? parseQuery(q) : null), [q]);
+  const qc = useQueryClient();
+  // While a stamp is held for tearing, neither the page nor the carousels scroll.
+  const [tearing, setTearing] = useState(false);
+
+  // Pull the thread: refetch what Discover shows, and your marks on it.
+  const refresh = useCallback(() => {
+    const marks = myMarksKeys(userId);
+    return Promise.all([
+      qc.refetchQueries({ queryKey: ['discover-lens'], type: 'active' }),
+      qc.refetchQueries({ queryKey: ['discover-search'], type: 'active' }),
+      qc.refetchQueries({ queryKey: marks.pins, type: 'active' }),
+      qc.refetchQueries({ queryKey: marks.ranks, type: 'active' }),
+      qc.refetchQueries({ queryKey: qk.profile(userId ?? ''), type: 'active' }),
+    ]);
+  }, [qc, userId]);
+  const pull = usePullThread(refresh);
 
   const search = useQuery({
     queryKey: ['discover-search', q],
@@ -78,8 +108,12 @@ export function DiscoverScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-    <ScrollView
+    <Animated.ScrollView
       style={s.root}
+      onScroll={pull.onScroll}
+      scrollEventThrottle={16}
+      refreshControl={pull.refreshControl}
+      scrollEnabled={!tearing}
       contentContainerStyle={{ paddingTop: insets.top + SPACE.md, paddingBottom: clearance + SPACE.xl }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
@@ -124,17 +158,16 @@ export function DiscoverScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} style={{ flexGrow: 0 }}>
             <GlassChip label="All" selected={cat === null} onPress={() => setCat(null)} />
             {CATEGORIES.map((c) => (
-              <GlassChip key={c} label={CATEGORY_META[c].short} symbol={CATEGORY_META[c].symbol} fallback={CATEGORY_META[c].glyph}
+              <GlassChip key={c} label={CATEGORY_META[c].short} mark={c}
                 selected={cat === c} onPress={() => setCat(cat === c ? null : c)} />
             ))}
           </ScrollView>
 
-          {LENSES.map((l) => (
-            <LensSection key={l.id} lens={l} category={cat} me={userId} onOpen={openOnMap} />
-          ))}
+          <Lenses category={cat} me={userId} onOpen={openOnMap} tearing={tearing} onGrip={setTearing} />
         </>
       )}
-    </ScrollView>
+    </Animated.ScrollView>
+    <PullThread pull={pull} top={insets.top} />
     <StatusScrim />
     </View>
   );
@@ -147,6 +180,7 @@ function SearchResults({ parsed, search, onOpen }: {
 }) {
   const s = useStyles();
   const { colors } = useTheme();
+  const marks = useMyMarks();
   const filters = [
     parsed.category ? CATEGORY_META[parsed.category].plural : null,
     parsed.near ? `near ${parsed.near.label}` : parsed.nearMe ? 'near you' : null,
@@ -175,34 +209,100 @@ function SearchResults({ parsed, search, onOpen }: {
         </Text>
       ) : (
         <View style={s.resultList}>
-          {results.map((r) => <PlaceRow key={r.placeId} place={r} onPress={() => onOpen(r)} />)}
+          {results.map((r) => <PlaceRow key={r.placeId} place={r} mine={marks.get(r.placeId)} onPress={() => onOpen(r)} />)}
         </View>
       )}
     </View>
   );
 }
 
-function LensSection({ lens, category, me, onOpen }: {
-  lens: (typeof LENSES)[number]; category: Category | null; me: string | null; onOpen: (r: DiscoveryResult) => void;
-}) {
+async function loadLens(id: LensId, me: string, category: Category | null): Promise<DiscoveryResult[]> {
+  if (id === 'like_you') {
+    // Taste is compared within one list, so this lens only runs with a category.
+    return category ? (await fetchLikeYou(me, category)).results : [];
+  }
+  return fetchLens(id, category);
+}
+
+/**
+ * All lens sections, loaded together so the screen can tell "everything
+ * failed" (one error thread with Try again) and "nothing to show" (one
+ * empty thread) apart from a section that is simply empty.
+ */
+interface LensesProps {
+  category: Category | null;
+  me: string | null;
+  onOpen: (r: DiscoveryResult) => void;
+  /** A stamp is held for tearing: carousels hold still. */
+  tearing: boolean;
+  onGrip: (active: boolean) => void;
+}
+
+function Lenses({ category, me, onOpen, tearing, onGrip }: LensesProps) {
+  const router = useRouter();
+  const marks = useMyMarks();
+  const tear = useTearToSave();
+  const profile = useProfile(me);
+  // Like-you needs a category; without one it isn't asked for at all.
+  const lenses = LENSES.filter((l) => l.id !== 'like_you' || category !== null);
+  const queries = useQueries({
+    queries: lenses.map((l) => ({
+      queryKey: ['discover-lens', l.id, category ?? 'all'],
+      enabled: !!me,
+      staleTime: 60_000,
+      // Switching chips keeps the old cards up until the new ones land: no jump.
+      placeholderData: keepPreviousData,
+      queryFn: () => loadLens(l.id, me!, category),
+    })),
+  });
+
+  const noFriends = profile.data?.following === 0;
+  const allFailed = queries.length > 0 && queries.every((q) => q.isError);
+  const allEmpty = queries.every((q) => q.isSuccess && q.data.length === 0);
+
+  const findFriends = <Button label="Find friends" onPress={() => router.push('/pin/search')} />;
+
+  if (allFailed) {
+    return (
+      <LooseThread kind="tangle" title="Couldn't load this."
+        action={<Button label="Try again" onPress={() => queries.forEach((q) => q.refetch())} />} />
+    );
+  }
+  if (noFriends && allEmpty) {
+    return <LooseThread kind="unknotted" title="Tie your first knot." body={NO_FRIENDS} action={findFriends} />;
+  }
+  if (allEmpty) {
+    return <LooseThread title={category ? `Nothing here yet for ${CATEGORY_META[category].plural}.` : 'Nothing here yet.'} />;
+  }
+  return (
+    <>
+      {noFriends ? <LooseThread kind="unknotted" title="Tie your first knot." body={NO_FRIENDS} action={findFriends} /> : null}
+      {lenses.map((l, i) => (
+        <LensSection key={l.id} lens={l} data={queries[i]} marks={marks} onOpen={onOpen}
+          torn={tear.torn} onTear={tear.tear} tearing={tearing} onGrip={onGrip} />
+      ))}
+    </>
+  );
+}
+
+interface LensSectionProps {
+  lens: Lens;
+  data: UseQueryResult<DiscoveryResult[]>;
+  marks: Map<string, MyMark>;
+  onOpen: (r: DiscoveryResult) => void;
+  torn: ReadonlySet<string>;
+  onTear: (r: DiscoveryResult) => void;
+  tearing: boolean;
+  onGrip: (active: boolean) => void;
+}
+
+function LensSection({ lens, data, marks, onOpen, torn, onTear, tearing, onGrip }: LensSectionProps) {
   const s = useStyles();
   const size = lens.featured ? FEATURED : CARD;
-  const data = useQuery({
-    queryKey: ['discover-lens', lens.id, category ?? 'all'],
-    enabled: !!me,
-    staleTime: 60_000,
-    queryFn: async (): Promise<DiscoveryResult[]> => {
-      if (lens.id === 'like_you') {
-        // Taste is compared within one list, so this needs a category.
-        if (!category) return [];
-        return (await fetchLikeYou(me!, category)).results;
-      }
-      return fetchLens(lens.id, category);
-    },
-  });
-  // A section only appears when it has something to show.
-  if (data.isSuccess && data.data.length === 0) return null;
-  if (data.isError) return null;
+  // A section only appears when it has something to show; a failed one
+  // stays out of the way unless every section failed (see Lenses).
+  if (data.isError || (data.isSuccess && data.data.length === 0)) return null;
+  const minHeight = size.image + CARD_BODY;
   return (
     <View style={s.lens}>
       <View style={s.lensHead}>
@@ -210,11 +310,13 @@ function LensSection({ lens, category, me, onOpen }: {
         <Text variant="callout" tone="secondary">{lens.about}</Text>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.cards}
-        snapToInterval={size.width + SPACE.md} decelerationRate="fast">
+        snapToInterval={size.width + SPACE.md} decelerationRate="fast" scrollEnabled={!tearing}>
         {!data.data
-          ? [0, 1].map((i) => <View key={i} style={[s.placeholder, { width: size.width, height: size.image + 72 }]} />)
+          ? [0, 1].map((i) => <PlaceStampSkeleton key={i} width={size.width} minHeight={STAMP_MIN_HEIGHT} />)
           : data.data.slice(0, 8).map((r) => (
-            <PlaceCard key={r.placeId} place={r} width={size.width} imageHeight={size.image} onPress={() => onOpen(r)} />
+            <PlaceCard key={r.placeId} place={r} width={size.width} imageHeight={size.image}
+              mine={marks.get(r.placeId)} onPress={() => onOpen(r)}
+              torn={torn.has(r.placeId)} onTear={() => onTear(r)} onGrip={onGrip} />
           ))}
       </ScrollView>
     </View>
@@ -225,17 +327,16 @@ const useStyles = makeStyles((c) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: c.bg },
     head: { paddingHorizontal: GUTTER, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    searchBox: { marginHorizontal: GUTTER, marginTop: SPACE.lg, minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingHorizontal: SPACE.lg },
-    input: { flex: 1, fontSize: 17, color: c.ink, minHeight: 48 },
+    searchBox: { marginHorizontal: GUTTER, marginTop: SPACE.lg, minHeight: CONTROL.lg, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingHorizontal: SPACE.lg },
+    input: { fontFamily: TYPE.body.fontFamily, fontSize: TYPE.body.fontSize, flex: 1, color: c.ink, minHeight: CONTROL.md },
     suggestions: { paddingHorizontal: GUTTER, paddingTop: SPACE.xl, gap: SPACE.xs },
-    suggestion: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 44 },
+    suggestion: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: CONTROL.md },
     chips: { paddingHorizontal: GUTTER, gap: SPACE.sm, paddingTop: SPACE.lg, paddingBottom: SPACE.sm },
     results: { paddingHorizontal: GUTTER, paddingTop: SPACE.lg, gap: SPACE.sm },
     note: { flexDirection: 'row', gap: SPACE.xs, alignItems: 'flex-start' },
     resultList: { marginTop: SPACE.xs },
     lens: { marginTop: SPACE.xxl, gap: SPACE.md },
-    lensHead: { paddingHorizontal: GUTTER, gap: 2 },
+    lensHead: { paddingHorizontal: GUTTER, gap: SPACE.xxs },
     cards: { paddingHorizontal: GUTTER, gap: SPACE.md },
-    placeholder: { borderRadius: RADIUS.lg, backgroundColor: c.surfaceSunk },
   }),
 );

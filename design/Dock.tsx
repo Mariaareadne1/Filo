@@ -7,7 +7,7 @@ import { useRouter } from 'expo-router';
 import { Glass, GlassGroup } from './Glass';
 import { Icon, PressableScale, Text, haptic } from './primitives';
 import { makeStyles, useTheme } from './theme';
-import { DOCK, GUTTER, MOTION } from './tokens';
+import { DOCK, GUTTER, MOTION, RADIUS } from './tokens';
 
 export interface DockItem {
   route: string;
@@ -73,7 +73,7 @@ export function Dock({ state, navigation }: BottomTabBarProps) {
       <GlassGroup spacing={10} style={s.row}>
         <Glass radius={DOCK.height / 2} interactive style={s.dock}>
           <View style={s.items} onLayout={onLayout} accessibilityRole="tablist">
-            <Animated.View pointerEvents="none" style={[s.pill, { backgroundColor: colors.threadSoft }, pill]} />
+            <Animated.View pointerEvents="none" style={[s.pill, { backgroundColor: colors.ink }, pill]} />
             {DOCK_ITEMS.map((item, i) => {
               const focused = i === activeIndex;
               const route = state.routes.find((r) => r.name === item.route);
@@ -99,9 +99,9 @@ export function Dock({ state, navigation }: BottomTabBarProps) {
                     name={focused ? item.symbolActive : item.symbol}
                     fallback={item.fallback}
                     size={21}
-                    color={focused ? colors.thread : colors.inkSecondary}
+                    color={focused ? colors.onInk : colors.inkSecondary}
                   />
-                  <Text variant="caption" tone={focused ? 'thread' : 'secondary'} style={s.label} numberOfLines={1}>
+                  <Text variant="caption" tone={focused ? undefined : 'secondary'} style={[s.label, focused && { color: colors.onInk }]} numberOfLines={1}>
                     {item.label}
                   </Text>
                 </PressableScale>
@@ -109,7 +109,7 @@ export function Dock({ state, navigation }: BottomTabBarProps) {
             })}
           </View>
         </Glass>
-        <Glass radius={ADD_SIZE / 2} interactive tint={colors.thread} style={s.add}>
+        <Glass radius={ADD_SIZE / 2} interactive tint={colors.ink} style={s.add}>
           <PressableScale
             style={s.addHit}
             pressedScale={0.88}
@@ -119,7 +119,7 @@ export function Dock({ state, navigation }: BottomTabBarProps) {
             testID="dock-add"
             onPress={() => router.push('/pin/search')}
           >
-            <Icon name="plus" fallback="+" size={24} weight="semibold" color={colors.onThread} />
+            <Icon name="plus" fallback="+" size={24} weight="semibold" color={colors.onInk} />
           </PressableScale>
         </Glass>
       </GlassGroup>
@@ -133,9 +133,9 @@ const useStyles = makeStyles(() =>
     row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     dock: { flex: 1, height: DOCK.height },
     items: { flex: 1, flexDirection: 'row', alignItems: 'center' },
-    pill: { position: 'absolute', top: 6, bottom: 6, left: 0, borderRadius: 999 },
+    pill: { position: 'absolute', top: 6, bottom: 6, left: 0, borderRadius: RADIUS.capsule },
     item: { flex: 1, height: DOCK.height, alignItems: 'center', justifyContent: 'center', gap: 2 },
-    label: { fontSize: 10, lineHeight: 12, fontWeight: '600' },
+    label: { fontSize: 11, lineHeight: 13, fontWeight: '600' },
     add: { width: ADD_SIZE, height: ADD_SIZE },
     addHit: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   }),

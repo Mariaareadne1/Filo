@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Mapbox from '@rnmapbox/maps';
 import type { OnPressEvent } from './mapTypes';
-import { useMapPins } from '../../lib/hooks';
+import { useCrossedPlaces, useMapPins } from '../../lib/hooks';
 import { useSession } from '../../lib/session';
 import { CATEGORIES, CATEGORY_META, type Category } from '../../lib/categories';
 import { toUserMessage } from '../../lib/errors';
@@ -15,9 +15,10 @@ import { Icon, PressableScale, Text, haptic } from '../../design/primitives';
 import { makeStyles, useTheme } from '../../design/theme';
 import { GUTTER, RADIUS, SPACE } from '../../design/tokens';
 import { useDockClearance } from '../../design/Dock';
-import { MarkerLayers, SelectedMarker } from './MarkerLayers';
-import { buildPlaceMarkers, filterMarkers, toFeatureCollection, type MapScope } from './mapModel';
+import { CrossingImage, MarkerLayers, SelectedMarker, ThreadLayer } from './MarkerLayers';
+import { buildPlaceMarkers, buildThreadLines, filterMarkers, showsCrossings, toFeatureCollection, type MapScope, type ThreadCollection } from './mapModel';
 import { useLocationAccess } from './useLocationAccess';
+import { useMyRanks } from './useMyRanks';
 import { PlaceSheet } from '../places/PlaceSheet';
 
 Mapbox.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? '');
@@ -25,18 +26,25 @@ Mapbox.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? '');
 const MORNINGSIDE: [number, number] = [-73.9626, 40.8075];
 
 /**
- * Mapbox Standard, softened: the faded theme, no shop/transit labels (Filo's
- * own pins are the points of interest), 3D trees and buildings kept. Mapbox
- * reads booleans here; the component's types only allow strings, so cast.
+ * Mapbox Standard as a quiet paper-and-ink city (docs/design-language.md §5):
+ * monochrome theme, no business/transit labels (Filo's beads are the points
+ * of interest), no 3D, place and road labels kept. Keys verified against
+ * MapboxMaps' generated MapStyle+Standard.swift. Mapbox reads booleans here;
+ * the component's types only allow strings, so cast.
  */
 const basemap = (lightPreset: 'day' | 'night') => ({
   lightPreset,
-  theme: 'faded',
+  theme: 'monochrome',
   showPointOfInterestLabels: false,
   showTransitLabels: false,
-  show3dObjects: true,
+  show3dObjects: false,
+  showPlaceLabels: true,
+  showRoadLabels: true,
 } as unknown as Record<string, string>);
 const BASEMAP_CONFIG = { light: basemap('day'), dark: basemap('night') };
+const NO_THREAD: ThreadCollection = { type: 'FeatureCollection', features: [] };
+const FLY_MS = 650;
+const CLUSTER_ZOOM_MS = 450;
 const SCOPES: { value: MapScope; label: string }[] = [
   { value: 'all', label: 'Everyone' },
   { value: 'mine', label: 'Mine' },
@@ -45,12 +53,12 @@ const SCOPES: { value: MapScope; label: string }[] = [
 
 /**
  * The home canvas. Full-bleed map; glass chrome floats above it:
- * search capsule + avatar (top), scope + category chips, locate button,
+ * search capsule (top), scope + category chips, locate button,
  * and the place sheet rising from the bottom.
  */
 export function MapScreen() {
   const s = useStyles();
-  const { colors, dark } = useTheme();
+  const { colors, dark, reduceMotion } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const dockClearance = useDockClearance();
@@ -66,20 +74,29 @@ export function MapScreen() {
   const location = useLocationAccess();
 
   const pins = useMapPins();
-  const markers = useMemo(() => (userId && pins.data ? buildPlaceMarkers(pins.data, userId) : []), [pins.data, userId]);
+  const myRanks = useMyRanks(userId);
+  // Crossings are decoration like ranks: while loading or on error, no twists.
+  const crossed = useCrossedPlaces();
+  const crossedIds = useMemo(() => new Set(crossed.data ?? []), [crossed.data]);
+  const markers = useMemo(
+    () => (userId && pins.data ? buildPlaceMarkers(pins.data, userId, myRanks, crossedIds) : []),
+    [pins.data, userId, myRanks, crossedIds],
+  );
   const visible = useMemo(() => filterMarkers(markers, scope, cats), [markers, scope, cats]);
-  const shape = useMemo(() => toFeatureCollection(visible), [visible]);
+  const shape = useMemo(() => toFeatureCollection(visible, showsCrossings(scope)), [visible, scope]);
+  const thread = useMemo(() => (scope === 'mine' ? buildThreadLines(visible) : NO_THREAD), [scope, visible]);
+  const hasMine = useMemo(() => markers.some((m) => m.myStatus !== null), [markers]);
 
   const flyTo = useCallback((lng: number, lat: number, zoom = 16.4) => {
     camera.current?.setCamera({
       centerCoordinate: [lng, lat],
       zoomLevel: zoom,
-      animationDuration: 650,
-      animationMode: 'flyTo',
+      animationDuration: reduceMotion ? 0 : FLY_MS,
+      animationMode: reduceMotion ? 'moveTo' : 'flyTo',
       // Keep the selected place visible above the sheet's medium detent.
       padding: { paddingTop: 140, paddingLeft: 0, paddingRight: 0, paddingBottom: screenH * 0.5 },
     });
-  }, [screenH]);
+  }, [screenH, reduceMotion]);
 
   // Deep link / search result: /(app)/map?place=<uuid>
   // The param is consumed once so the same link can reopen the sheet later,
@@ -110,7 +127,7 @@ export function MapScreen() {
       // Cluster: zoom to the level where it splits.
       const zoom = await source.current?.getClusterExpansionZoom(f as GeoJSON.Feature).catch(() => null);
       const [lng, lat] = (f.geometry as GeoJSON.Point).coordinates;
-      camera.current?.setCamera({ centerCoordinate: [lng, lat], zoomLevel: (zoom ?? 14) + 0.3, animationDuration: 450 });
+      camera.current?.setCamera({ centerCoordinate: [lng, lat], zoomLevel: (zoom ?? 14) + 0.3, animationDuration: reduceMotion ? 0 : CLUSTER_ZOOM_MS });
       haptic.tap();
       return;
     }
@@ -120,7 +137,7 @@ export function MapScreen() {
     setSelected(placeId);
     const [lng, lat] = (f.geometry as GeoJSON.Point).coordinates;
     flyTo(lng, lat, 16.4);
-  }, [flyTo]);
+  }, [flyTo, reduceMotion]);
 
   const locate = useCallback(async () => {
     if (!(await location.request())) return;
@@ -141,10 +158,12 @@ export function MapScreen() {
     : pins.isSuccess && visible.length === 0
       ? emptyCopy(scope, markers.length, cats.size > 0)
       : null;
+  // One-line legend for the red rings/beads; only where yours mix with friends'.
+  const legend = !statusLine && scope === 'all' && hasMine ? 'Red is yours.' : null;
 
   return (
     <View style={s.root}>
-      {/* Mapbox Standard: soft colours, 3D trees and buildings. Keyed by
+      {/* Mapbox Standard, monochrome and flat. Keyed by
           scheme so a light/dark switch remounts instead of racing the style. */}
       <Mapbox.MapView
         key={dark ? 'map-dark' : 'map-light'}
@@ -162,9 +181,11 @@ export function MapScreen() {
         accessibilityLabel={`Map with ${visible.length} places`}
       >
         <Mapbox.StyleImport id="basemap" existing config={BASEMAP_CONFIG[dark ? 'dark' : 'light']} />
-        <Mapbox.Camera ref={camera} defaultSettings={{ centerCoordinate: MORNINGSIDE, zoomLevel: 14.2, pitch: 40 }} />
-        {location.access === 'granted' ? <Mapbox.LocationPuck puckBearingEnabled={false} pulsing={{ isEnabled: true, color: colors.thread }} /> : null}
+        <Mapbox.Camera ref={camera} defaultSettings={{ centerCoordinate: MORNINGSIDE, zoomLevel: 14.2, pitch: 0 }} />
+        {location.access === 'granted' ? <Mapbox.LocationPuck puckBearingEnabled={false} pulsing={{ isEnabled: !reduceMotion, color: colors.ink }} /> : null}
+        <CrossingImage />
         <MarkerLayers ref={source} shape={shape} selectedPlaceId={selected} onPress={onPress} />
+        <ThreadLayer shape={thread} />
         <SelectedMarker shape={shape} selectedPlaceId={selected} />
       </Mapbox.MapView>
 
@@ -186,12 +207,6 @@ export function MapScreen() {
               </Text>
             </Glass>
           </PressableScale>
-          <GlassIconButton
-            symbol="person.crop.circle"
-            fallback="○"
-            label="Your profile"
-            onPress={() => router.navigate('/(app)/profile')}
-          />
         </View>
 
         <View style={s.scopeRow}>
@@ -208,8 +223,7 @@ export function MapScreen() {
             <GlassChip
               key={c}
               label={CATEGORY_META[c].short}
-              symbol={CATEGORY_META[c].symbol}
-              fallback={CATEGORY_META[c].glyph}
+              mark={c}
               selected={cats.has(c)}
               onPress={() => toggleCat(c)}
               testID={`chip-${c}`}
@@ -220,6 +234,11 @@ export function MapScreen() {
         {statusLine ? (
           <Glass radius={14} style={s.status} pointerEvents="none">
             <Text variant="callout" accessibilityLiveRegion="polite">{statusLine}</Text>
+          </Glass>
+        ) : null}
+        {legend ? (
+          <Glass radius={10} style={s.legend} pointerEvents="none">
+            <Text variant="caption" tone="secondary">{legend}</Text>
           </Glass>
         ) : null}
       </View>
@@ -246,7 +265,7 @@ export function MapScreen() {
 
 function emptyCopy(scope: MapScope, total: number, filtered: boolean): string {
   if (filtered && total > 0) return 'Nothing here with those filters.';
-  if (scope === 'mine') return 'Your map is empty. Tap + to save your first place.';
+  if (scope === 'mine') return 'Your thread starts with one place.';
   if (scope === 'friends') return "Follow friends to see the places they'd send you.";
   return 'No places yet. Tap + to save one, or find friends in Discover.';
 }
@@ -261,6 +280,7 @@ const useStyles = makeStyles((c) =>
     scopeRow: { paddingHorizontal: GUTTER, flexDirection: 'row' },
     chipsScroller: { flexGrow: 0 },
     chips: { paddingHorizontal: GUTTER, gap: SPACE.sm },
+    legend: { marginHorizontal: GUTTER, paddingHorizontal: SPACE.md, paddingVertical: SPACE.xs, alignSelf: 'flex-start' },
     status: { marginHorizontal: GUTTER, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.md, alignSelf: 'flex-start' },
     locate: { position: 'absolute', right: GUTTER },
     // Clip: gorhom sizes the sheet to its tallest detent and translates it,

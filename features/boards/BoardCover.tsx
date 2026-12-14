@@ -1,9 +1,11 @@
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { placePhotoUrl } from '../../lib/search';
-import { CATEGORY_META, type Category } from '../../lib/categories';
-import { Icon, Text } from '../../design/primitives';
+import type { Category } from '../../lib/categories';
+import { CategoryMark } from '../../design/CategoryMark';
+import { Text } from '../../design/primitives';
 import { makeStyles, useTheme } from '../../design/theme';
+import { SPACE } from '../../design/tokens';
 
 interface Props {
   covers: string[];
@@ -24,11 +26,11 @@ export function BoardCover({ covers, categories, name, height }: Props) {
 
   if (urls.length === 0) {
     return (
-      <View style={[s.typo, { height, backgroundColor: colors.threadSoft }]} accessibilityElementsHidden>
+      <View style={[s.typo, { height }]} accessibilityElementsHidden>
         <Text variant="hero" style={s.initial}>{name.trim().slice(0, 1).toUpperCase() || '·'}</Text>
         <View style={s.glyphs}>
           {categories.slice(0, 4).map((c) => (
-            <Icon key={c} name={CATEGORY_META[c].symbol} fallback={CATEGORY_META[c].glyph} size={14} color={colors.inkSecondary} />
+            <CategoryMark key={c} category={c} size={16} color={colors.inkSecondary} />
           ))}
         </View>
       </View>
@@ -64,8 +66,8 @@ const useStyles = makeStyles((c) =>
     col: { flex: 1, gap: GAP },
     cell: { flex: 1 },
     cellLarge: { flex: 1.6 },
-    typo: { justifyContent: 'space-between', padding: 14 },
+    typo: { justifyContent: 'space-between', padding: SPACE.md, backgroundColor: c.surfaceSunk },
     initial: { fontSize: 56, lineHeight: 60 },
-    glyphs: { flexDirection: 'row', gap: 8 },
+    glyphs: { flexDirection: 'row', gap: SPACE.sm },
   }),
 );

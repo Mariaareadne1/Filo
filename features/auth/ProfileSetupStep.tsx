@@ -13,7 +13,7 @@ import { useOnboarding } from '../../contexts/onboarding';
 import { Button } from '../../design/controls';
 import { Icon, PressableScale, Text } from '../../design/primitives';
 import { makeStyles, useTheme } from '../../design/theme';
-import { GUTTER, RADIUS, SPACE } from '../../design/tokens';
+import { CONTROL, RADIUS, SPACE } from '../../design/tokens';
 
 const USERNAME_RE = /^[a-z0-9_.]{3,20}$/;
 type Availability = 'idle' | 'checking' | 'available' | 'taken' | 'invalid';
@@ -136,12 +136,12 @@ export function ProfileSetupStep() {
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: c.bg },
-    content: { paddingHorizontal: GUTTER + 4, gap: SPACE.sm },
+    content: { paddingHorizontal: SPACE.xl, gap: SPACE.sm },
     avatarWrap: { alignSelf: 'flex-start', alignItems: 'center', gap: SPACE.xs, marginVertical: SPACE.lg },
     avatar: { width: 88, height: 88, borderRadius: 44 },
     avatarEmpty: { backgroundColor: c.surfaceSunk, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.hairline, borderStyle: 'dashed' },
-    input: { minHeight: 52, borderRadius: RADIUS.md, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface, paddingHorizontal: SPACE.lg, fontSize: 17, color: c.ink },
-    row: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-    inlineInput: { flex: 1, fontSize: 17, color: c.ink, minHeight: 50 },
+    input: { minHeight: CONTROL.lg, borderRadius: RADIUS.md, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface, paddingHorizontal: SPACE.lg, fontSize: 17, color: c.ink },
+    row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xxs },
+    inlineInput: { flex: 1, fontSize: 17, color: c.ink, minHeight: CONTROL.md },
   }),
 );
