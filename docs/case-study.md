@@ -1,17 +1,3 @@
-# Filo design system: case study, first draft
-
-A first draft for you to edit. It is written in your voice from what you've told me and from
-the spring 2026 documents. Anything in **[confirm: …]** is still open; see the questions at the end.
-Images are in `docs/case-study-media/` (spring = `spring-2026/`, now = `december-2026/`).
-
-The format follows the two posts you pointed me to. From Emil Kowalski: live pieces inline,
-each with a short caption, and broken-then-fixed pairs. From Rauno: one idea per section,
-short paragraphs, a picture or clip after every paragraph or two.
-
----
-
-## Hero
-
 # A thread you can follow.
 
 Filo is a map of the places your friends love, ranked by them. This is how its design system
@@ -21,10 +7,6 @@ redesign built on the idea already in the name, a red thread.
 | Role | Tools | Timeline | Status |
 |---|---|---|---|
 | Co-founder; design and engineering | Figma, Expo / React Native, Mapbox, Supabase, Claude | Fall 2025 – now | Beta in spring 2026, rebuilding for relaunch |
-
-*Media: hero film. The rank flow in one take: a place is picked, two questions, the bead
-slides into its spot, one haptic. (`december-2026/rank-compare.png` → `rank-landed.png` as
-stills until the film is recorded.)*
 
 ---
 
@@ -56,8 +38,6 @@ you remember things by placing them. Then it became Filo, which means *thread*, 
 thread of fate that ties together people who are meant to meet. In Filo the thread runs
 through places.
 
-*Media: the Loci brand guide cover, if you want it shown.*
-
 ---
 
 ## 02 · Versions
@@ -78,7 +58,6 @@ even though I could explain every decision in it. My choices had been careful, b
 the same ones everyone's tools were making. So I started again from the one thing no tool
 would hand anyone else: the thread in the name.
 
-*Media: before/after pairs, spring left, December right.*
 - Map: `spring-2026/map.png` → `december-2026/map-thread.png`
 - Discover: `spring-2026/discover.png` → `december-2026/discover.png`
 - Profile: `spring-2026/profile.png` → `december-2026/profile.png`
@@ -160,10 +139,6 @@ The map is greyscale, parks and water included, so the thread is the only colour
 dark mode, Mapbox's night lighting darkened the beads almost to black. The beads now ignore
 the scene lighting and stay red at night.
 
-**[confirm: in spring you cut the map thread as too busy. Why does it belong now?]**
-
-*Media: `december-2026/map-thread.png`, plus `map-dark.png`.*
-
 ---
 
 <p>
@@ -187,8 +162,6 @@ like a typewriter's, which came from the font's tabular figures, so I switched t
 proportional ones. The second was the renumbering. The place you beat has to visibly become
 #2, or the ranking doesn't feel real.
 
-*Media: rank flow recording; stills `rank-compare.png`, `rank-landed.png`.*
-
 ---
 
 <p>
@@ -205,8 +178,6 @@ proportional ones. The second was the renumbering. The place you beat has to vis
 
 The spring profile opened with follower counts in big boxes. Now it opens with your top three
 in large red numerals. The counts are still there, in small grey text.
-
-*Media: `spring-2026/profile.png` → `december-2026/profile.png`.*
 
 ---
 
@@ -266,8 +237,6 @@ for every idea: you should be doing something to a thread, a bead or a knot.
 
 There's no confetti anywhere, and sound only plays when the ringer is on.
 
-*Media: short screen recordings of the pull, the save, the tear and the knot.*
-
 ### A wider font
 
 Plain Mona Sans, the same family as this site, started to feel boring to me, mostly because
@@ -285,37 +254,6 @@ in the system font.
 
 ---
 
-## 11 · What it taught me
+## Thanks
 
-**[You write this one. Some prompts:]**
-- What did building a design system for the first time change about how you design?
-- What would you tell yourself in spring 2026?
-- Where do tools like Claude help, and where do they flatten things?
-- Thanks: Gabriela Martinez (co-founder), the interviewees, the class.
-
----
-
-## Questions for you
-
-Answered and written in: Gabriela's credit (co-founder and best friend), the research numbers,
-the status line, where "red means yours" came from (the December audit), when the AI look
-became obvious (coming back this fall), the font (Mona Sans Wide), and which interactions to
-build (all of them).
-
-Still open, in any order, even as rough voice notes:
-
-**Facts**
-1. How many people used the spring beta, roughly?
-
-**The design story**
-2. In spring you cut the thread on the map as too busy. Why does it belong now?
-3. Which old idea are you saddest to have cut?
-4. Of the new interactions, which one feels most like Filo to you?
-
-**Reflection**
-5. What did building your first design system change about how you design?
-6. What would you tell yourself in spring 2026?
-7. Where did Claude help, and where did it flatten things?
-
-**Choices**
-8. Should the case study show the Loci brand guide and the YC application, or keep those private?
+Gabriela Martinez, my co-founder and best friend; the people I interviewed; and my class.
