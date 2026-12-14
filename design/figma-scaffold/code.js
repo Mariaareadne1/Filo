@@ -90,8 +90,7 @@ const SITE = {
   sheet: '#F8F8F6', gridMinor: '#FAFAFA', gridMajor: '#F2F2F2',
   frameWidth: 1440, margin: 86, content: 1268, measure: 620,
 };
-// The case-study copy is the first draft in docs/case-study.md. Anything
-// in [confirm: …] is for Maria to check. Media keys refer to FILO_MEDIA, which
+// The case-study copy mirrors docs/case-study.md. Media keys refer to FILO_MEDIA, which
 // build.mjs embeds from docs/case-study-media (spring = before, dec = now).
 const CASE_STUDY = {
   eyebrow: 'Case study · Design system · 2026',
@@ -120,7 +119,7 @@ const CASE_STUDY = {
     ], ['dec/discover'], 'Discover: places as ticket stamps, friends as knots on a thread.'],
     ['05 · The map', 'The thread, drawn on the city.', [
       'Turn on Mine and your ranked places in each category are joined in order across the map, so your favorite cafe connects to your second with a red line across Morningside Heights.',
-      'The map is greyscale, parks and water included, so the thread is the only colour on it. At night Mapbox’s lighting darkened the beads almost to black, so they now ignore the scene lighting and stay red. [confirm: why the map thread belongs now]',
+      'The map is greyscale, parks and water included, so the thread is the only colour on it. At night Mapbox’s lighting darkened the beads almost to black, so they now ignore the scene lighting and stay red.',
     ], ['dec/map-thread', 'dec/map-dark'], 'Your thread by day and by night.'],
     ['06 · The rank flow', 'Ranking by comparison, made physical.', [
       'Scores drift upward until everything good is a 9. Filo asks one question at a time, which did you like more, and each answer halves the candidates. I designed the system around the moment the new place lands: its bead slides along the string into its spot, the places below renumber, and you feel one haptic.',
@@ -140,9 +139,7 @@ const CASE_STUDY = {
     ['10 · What’s next', 'Relaunch.', [
       'Ship the relaunch, then watch which gestures people actually use. After that, a friend’s thread on the widget.',
     ], [], ''],
-    ['11 · Reflection', 'What a design system taught me.', [
-      '[You write: what building a system for the first time changed; what you’d tell yourself in spring; where tools like Claude help and where they flatten; thanks.]',
-    ], [], ''],
+    ['Thanks', 'Gabriela Martinez, my co-founder and best friend; the people I interviewed; and my class.', [], [], ''],
   ],
 };
 
