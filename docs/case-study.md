@@ -28,6 +28,14 @@ stills until the film is recorded.)*
 
 ---
 
+<p>
+<img src="case-study-media/december-2026/rank-compare.png" alt="December 2026: rank compare" width="220">
+<img src="case-study-media/december-2026/rank-landed.png" alt="December 2026: rank landed" width="220">
+<img src="case-study-media/december-2026/map-thread.png" alt="December 2026: map thread" width="220">
+</p>
+
+*Ranking by comparison, the bead landing on your string, and your thread on the map.*
+
 ## 01 · Origin
 
 ### It started with a question between friends.
@@ -80,6 +88,15 @@ would hand anyone else: the thread in the name.
 
 ---
 
+<p>
+<img src="case-study-media/spring-2026/map.png" alt="Spring 2026: map" width="220">
+<img src="case-study-media/december-2026/map-thread.png" alt="December 2026: map thread" width="220">
+<img src="case-study-media/spring-2026/discover.png" alt="Spring 2026: discover" width="220">
+<img src="case-study-media/december-2026/discover.png" alt="December 2026: discover" width="220">
+</p>
+
+*The same features in both. Spring 2026, then December.*
+
 ## 03 · The rule
 
 ### Red means yours.
@@ -102,6 +119,13 @@ as Filo red on places that weren't yours. They're ink now.
 
 ---
 
+<p>
+<img src="case-study-media/spring-2026/feed.png" alt="Spring 2026: feed" width="220">
+<img src="case-study-media/december-2026/map-ranked.png" alt="December 2026: map ranked" width="220">
+</p>
+
+*Spring’s red on everything, then red only on what you ranked.*
+
 ## 04 · Vocabulary
 
 ### Three marks: bead, knot, thread.
@@ -119,6 +143,12 @@ When a new screen needs something, I start by asking which of the three it is.
 
 ---
 
+<p>
+<img src="case-study-media/december-2026/discover.png" alt="December 2026: discover" width="220">
+</p>
+
+*Discover: places as ticket stamps, friends as knots on a thread.*
+
 ## 05 · The map
 
 ### The thread, drawn on the city.
@@ -135,6 +165,13 @@ the scene lighting and stay red at night.
 *Media: `december-2026/map-thread.png`, plus `map-dark.png`.*
 
 ---
+
+<p>
+<img src="case-study-media/december-2026/map-thread.png" alt="December 2026: map thread" width="220">
+<img src="case-study-media/december-2026/map-dark.png" alt="December 2026: map dark" width="220">
+</p>
+
+*Your thread by day and by night.*
 
 ## 06 · The rank flow
 
@@ -154,6 +191,14 @@ proportional ones. The second was the renumbering. The place you beat has to vis
 
 ---
 
+<p>
+<img src="case-study-media/spring-2026/place-ranked.png" alt="Spring 2026: place ranked" width="220">
+<img src="case-study-media/december-2026/rank-compare.png" alt="December 2026: rank compare" width="220">
+<img src="case-study-media/december-2026/rank-landed.png" alt="December 2026: rank landed" width="220">
+</p>
+
+*Spring’s #1 label, then the comparison, then the landing.*
+
 ## 07 · Profile
 
 ### Your top three comes first.
@@ -164,6 +209,13 @@ in large red numerals. The counts are still there, in small grey text.
 *Media: `spring-2026/profile.png` → `december-2026/profile.png`.*
 
 ---
+
+<p>
+<img src="case-study-media/spring-2026/profile.png" alt="Spring 2026: profile" width="220">
+<img src="case-study-media/december-2026/profile.png" alt="December 2026: profile" width="220">
+</p>
+
+*Spring, then December.*
 
 ## 08 · What I cut
 
@@ -176,6 +228,13 @@ avatar colour. Now friends are grey, and you learn their taste from what they ra
 ratings were gone before the redesign, and I didn't bring them back.
 
 ---
+
+<p>
+<img src="case-study-media/spring-2026/taste-twins.png" alt="Spring 2026: taste twins" width="220">
+<img src="case-study-media/spring-2026/feed-empty.png" alt="Spring 2026: feed empty" width="220">
+</p>
+
+*Spring screens that were cut.*
 
 ## 09 · Feel
 

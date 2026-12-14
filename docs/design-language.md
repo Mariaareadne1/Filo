@@ -1,6 +1,6 @@
 # Filo design language: thread, bead, knot
 
-This is the spec for the December 2026 redesign on branch `feat/design-language`. It turns
+This is the spec for the December 2026 redesign, merged into `main`. It turns
 Filo's idea, the red thread, into a visual vocabulary, and strips the template defaults
 that made the app look like every other places app. The before state is described in
 `docs/ui-audit-2026-12.md`.

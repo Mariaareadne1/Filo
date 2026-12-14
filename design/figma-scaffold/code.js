@@ -90,7 +90,7 @@ const SITE = {
   sheet: '#F8F8F6', gridMinor: '#FAFAFA', gridMajor: '#F2F2F2',
   frameWidth: 1440, margin: 86, content: 1268, measure: 620,
 };
-// The case-study copy is the first draft in docs/case-study-draft.md. Anything
+// The case-study copy is the first draft in docs/case-study.md. Anything
 // in [confirm: …] is for Maria to check. Media keys refer to FILO_MEDIA, which
 // build.mjs embeds from docs/case-study-media (spring = before, dec = now).
 const CASE_STUDY = {
