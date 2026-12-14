@@ -21,7 +21,7 @@ import { makeStyles, useTheme } from '../../design/theme';
 import { CONTROL, GUTTER, RADIUS, SPACE, TYPE } from '../../design/tokens';
 import { useDockClearance } from '../../design/Dock';
 import { useLocationAccess } from '../map/useLocationAccess';
-import { CARD_BODY, PlaceCard, PlaceRow, STAMP_MIN_HEIGHT } from './PlaceCard';
+import { PlaceCard, PlaceRow, STAMP_MIN_HEIGHT } from './PlaceCard';
 import { PlaceStampSkeleton } from './PlaceStamp';
 import { myMarksKeys, useMyMarks, type MyMark } from './useMyMarks';
 import { useTearToSave } from './useTearToSave';
@@ -302,7 +302,6 @@ function LensSection({ lens, data, marks, onOpen, torn, onTear, tearing, onGrip 
   // A section only appears when it has something to show; a failed one
   // stays out of the way unless every section failed (see Lenses).
   if (data.isError || (data.isSuccess && data.data.length === 0)) return null;
-  const minHeight = size.image + CARD_BODY;
   return (
     <View style={s.lens}>
       <View style={s.lensHead}>
