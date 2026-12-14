@@ -14,6 +14,8 @@ module.exports = [
       'ios/**',
       'android/**',
       'scripts/**',
+      // Runs inside Figma's plugin sandbox (its own globals), not the app.
+      'design/figma-scaffold/**',
     ],
   },
   {

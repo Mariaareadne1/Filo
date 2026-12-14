@@ -1,0 +1,15 @@
+{
+  "name": "Filo design system scaffold",
+  "id": "filo-ds-scaffold-local",
+  "api": "1.0.0",
+  "main": "plugin.js",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": { "allowedDomains": ["none"] },
+  "menu": [
+    { "name": "Rebuild case-study page only (safe)", "command": "case-study" },
+    { "name": "Build design language (safe)", "command": "design-language" },
+    { "separator": true },
+    { "name": "Rebuild everything (erases this plugin's pages)", "command": "all" }
+  ]
+}
